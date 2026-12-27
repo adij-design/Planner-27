@@ -1,10 +1,10 @@
 const scope = self.registration.scope;
 const prefix = "planner-2027:" + scope + ":";
-const cacheName = prefix + "2";
+const cacheName = prefix + "3";
 const files = [
   "./",
   "./index.html",
-  "./style.css",
+  "./style.css?v=3",
   "./app.js",
   "./dm-sans.woff2",
   "./fraunces.woff2",
@@ -16,7 +16,11 @@ self.addEventListener("install", (event) =>
   event.waitUntil(
     caches
       .open(cacheName)
-      .then((cache) => cache.addAll(files))
+      .then((cache) =>
+        cache.addAll(files.map((file) => new Request(new URL(file, scope), {
+          cache: "reload",
+        }))),
+      )
       .then(() => self.skipWaiting()),
   ),
 );
