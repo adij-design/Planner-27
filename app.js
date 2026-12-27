@@ -407,62 +407,50 @@ const quotes = [
   "Build the life you keep imagining.",
   "Every effort is a seed. Keep showing up.",
 ];
-function garden(a, b) {
-  const count = Math.round((8 * a) / (b || 1));
-  const flowers = [
-    "#ff905e",
-    "#ffcb49",
-    "#ff99bf",
-    "#b398ff",
-    "#ff8d91",
-    "#ffe188",
-    "#ff9368",
-    "#ca98ef",
-  ]
-    .map(
-      (color, i) =>
-        '<span class="shoot ' +
-        (i < count ? "flowering" : "") +
-        '" style="--size:' +
-        [25, 43, 32, 23, 26, 39, 47, 24][i] +
-        "px;--color:" +
-        color +
-        '"><i></i></span>',
-    )
-    .join("");
-  return (
-    '<section class="plot" aria-label="' +
-    MONTHS[month] +
-    ' garden"><div class="plot-head"><h2>' +
-    MONTHS[month] +
-    " garden</h2><span>" +
-    pct(a, b) +
-    '%</span></div><p aria-live="polite">' +
-    a +
-    " of " +
-    b +
-    ' goals complete</p><div class="land" aria-hidden="true"><div class="cloud"></div><div class="cloud second"></div><div class="meadow"></div><div class="buddy" style="--lift:' +
-    Math.round((17 * a) / (b || 1)) +
-    'px"><i></i><b></b><em></em></div><div class="bank"></div><div class="shoots">' +
-    flowers +
-    "</div></div></section>"
-  );
+function gardenPlantCount(completed) {
+  return 4 + 2 * completed + Math.floor(completed / 2);
+}
+
+function garden(completed, total) {
+  const varieties = ["clover", "daisy", "tulip", "fern", "poppy", "cactus", "iris", "sapling", "cosmos"];
+  const flowers = Array.from({ length: gardenPlantCount(completed) }, (_, index) => {
+    const row = index % 3;
+    const column = Math.floor(index / 3);
+    // Spread each wave of blooms across the bed without moving existing plants.
+    const fraction = (0.12 + column * 0.618 + row * 0.31) % 1;
+    const left = 8 + 84 * fraction;
+    const bottom = 22 + (2 - row) * 24 + 6 * Math.sin(index * 2.4);
+    const variety = varieties[index % varieties.length];
+    return `<span class="garden-plant ${variety}" style="--left:${left}%;--bottom:${bottom}px;--row:${row}">
+      <i class="garden-stem"></i><i class="garden-leaf"></i><i class="garden-petals"></i>
+    </span>`;
+  }).join("");
+  return `<section class="plot">
+    <div class="plot-copy">
+      <div>
+        <h2 aria-label="${completed} of ${total} goals complete" aria-live="polite">
+          ${completed}<span>/${total}</span>
+        </h2>
+        <p>${MONTHS[month]} goals complete</p>
+      </div>
+      <button class="garden-add" aria-label="Add a new goal" onclick="addOpen=true;render()">
+        <span aria-hidden="true">+</span> Add goal
+      </button>
+    </div>
+    <div class="garden-art" aria-hidden="true">
+      ${flowers}
+    </div>
+  </section>`;
 }
 function homeCheck(t) {
-  let done = !!state.done[t.id];
-  return (
-    '<label class="goal routine ' +
-    (done ? "done" : "") +
-    '"><input type="checkbox" ' +
-    (done ? "checked" : "") +
-    " onchange=\"toggle('" +
-    esc(t.id) +
-    '\',this.checked)"><span class="goaltext">' +
-    esc(t.label) +
-    "</span><small>" +
-    esc(t.cat) +
-    "</small></label>"
-  );
+  const done = !!state.done[t.id];
+  const icon = { AI: "learning", Learning: "learning", Finance: "finance", Business: "finance" }[t.cat] || "habits";
+  return `<label class="goal routine${done ? " done" : ""}">
+    <span class="goal-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icons[icon]}</svg></span>
+    <span class="goaltext"><span>${esc(t.label)}</span><small>${esc(t.cat)}</small></span>
+    <input type="checkbox" ${done ? "checked" : ""} onchange="toggle('${esc(t.id)}',this.checked)">
+  </label>`;
 }
 function home() {
   let [a, b] = stats(),
@@ -477,7 +465,7 @@ function home() {
     });
   let q = quotes[(today.getDate() - 1) % quotes.length];
   return (
-    '<header class="home-header"><div class="brand-mark" aria-hidden="true">AJ</div><div><p class="date-line">' +
+    '<header class="home-header"><div><p class="date-line">' +
     esc(day) +
     '</p><h1>Hey, Aditya!</h1></div><button class="icon-button" onclick="go(\'settings\')" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
     icons.settings +
@@ -498,7 +486,7 @@ function home() {
           : "View all " + list.length + " goals") +
         "</button>"
       : "") +
-    '<div class="add-wrap"><button class="add-fab" aria-label="Add a new goal" onclick="addOpen=true;render()">+ Add goal</button></div><div class="quote-card"><span class="quote-mark">“</span><p>' +
+    '<div class="quote-card"><span class="quote-mark">“</span><p>' +
     esc(q) +
     '</p></div><button class="year-link" onclick="go(\'calendar\')">2027 progress <b>' +
     a +
@@ -579,7 +567,7 @@ function habitView() {
     modeSwitch("habits") +
     '<div class="field"><label>Tracking date</label><input type="date" min="2027-01-01" max="2027-12-31" value="' +
     date +
-    '" onchange="date=this.value;render()"></div><div class="tabs">' +
+    '" onchange="if(this.value && this.validity.valid) date=this.value;render()"></div><div class="tabs">' +
     Object.keys(HABITS)
       .map(
         (t) =>
@@ -837,8 +825,14 @@ function toggle(id, checked) {
   save();
   render();
   if (tab === "home" && checked) {
-    document.querySelector(".buddy")?.classList.add("cheer");
-    document.querySelector(".flowering:last-of-type")?.classList.add("cheer");
+    const [completed] = stats(month);
+    const plants = [...document.querySelectorAll(".garden-plant")];
+    if (completed > 0) {
+      plants.slice(gardenPlantCount(completed - 1)).forEach((plant, index) => {
+        plant.style.setProperty("--growth-delay", `${index * 85}ms`);
+        plant.classList.add("is-growing");
+      });
+    }
   }
 }
 function bump(i, d) {

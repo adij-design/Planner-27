@@ -1,11 +1,11 @@
 const scope = self.registration.scope;
 const prefix = "planner-2027:" + scope + ":";
-const cacheName = prefix + "4";
+const cacheName = prefix + "12";
 const files = [
   "./",
   "./index.html",
-  "./style.css?v=3",
-  "./app.js?v=4",
+  "./style.css?v=12",
+  "./app.js?v=12",
   "./firebase-backup.js",
   "./dm-sans.woff2",
   "./fraunces.woff2",
