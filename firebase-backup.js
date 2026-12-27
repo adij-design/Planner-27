@@ -1,0 +1,36 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
+import {
+  getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut,
+} from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
+import {
+  doc, getDoc, getFirestore, serverTimestamp, setDoc,
+} from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore-lite.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyDgl89QRiGSqJovWqYi6oA0LKfVMssmKEQ",
+  authDomain: "planner-27.firebaseapp.com",
+  projectId: "planner-27",
+  storageBucket: "planner-27.firebasestorage.app",
+  messagingSenderId: "801700944372",
+  appId: "1:801700944372:web:9f96b34934ecb70b74c1a1",
+});
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+export const watchAccount = (callback) => onAuthStateChanged(auth, callback);
+export const connectAccount = () => signInWithPopup(auth, new GoogleAuthProvider());
+export const disconnectAccount = () => signOut(auth);
+
+function backupDocument() {
+  if (!auth.currentUser) throw new Error("Sign in first.");
+  return doc(db, "plannerBackups", auth.currentUser.uid);
+}
+
+export async function uploadBackup(payload) {
+  await setDoc(backupDocument(), { payload, updatedAt: serverTimestamp() });
+}
+
+export async function downloadBackup() {
+  const snapshot = await getDoc(backupDocument());
+  return snapshot.exists() ? snapshot.data().payload : null;
+}

@@ -723,10 +723,93 @@ function finance() {
     "</div></section>"
   );
 }
+let cloudBackup;
+let cloudLoading;
+let cloudAccount;
+let cloudBusy = false;
+let cloudStatus = "";
+
+function cloudSettings() {
+  const disabled = cloudBusy ? " disabled" : "";
+  return '<div class="card"><h2>Cloud backup</h2>' +
+    '<p class="small spaced">Save a copy to Firebase and restore it on another device with the same Google account.</p>' +
+    (cloudAccount
+      ? '<p class="small spaced">' + esc(cloudAccount.email) + '</p>' +
+        '<div class="row spaced"><button class="btn" onclick="cloudAction(\'save\')"' + disabled + '>Save to cloud</button>' +
+        '<button class="btn secondary" onclick="cloudAction(\'restore\')"' + disabled + '>Restore from cloud</button></div>' +
+        '<button class="btn secondary spaced" onclick="cloudAction(\'signout\')"' + disabled + '>Sign out</button>'
+      : '<button class="btn spaced" onclick="cloudAction(\'signin\')"' + disabled + '>Sign in with Google</button>') +
+    '<p class="small spaced" role="status">' + esc(cloudStatus) + '</p></div>';
+}
+
+function loadCloudBackup() {
+  if (!cloudLoading) {
+    cloudLoading = import("./firebase-backup.js").then((module) => {
+      cloudBackup = module;
+      module.watchAccount((account) => {
+        cloudAccount = account;
+        if (tab === "settings") render();
+      });
+    }).catch((error) => {
+      cloudLoading = undefined;
+      throw error;
+    });
+  }
+  return cloudLoading;
+}
+
+async function cloudAction(action) {
+  if (cloudBusy) return;
+  if (action === "save" && !confirm("Replace any existing cloud backup with this device’s progress?")) return;
+
+  cloudBusy = true;
+  cloudStatus = action === "signin" ? "Connecting to Firebase…" : "Working…";
+  render();
+  try {
+    if (!cloudBackup) await loadCloudBackup();
+    if (action === "signin") {
+      cloudAccount = (await cloudBackup.connectAccount()).user;
+      cloudStatus = "Signed in. Choose Save to cloud or Restore from cloud.";
+    } else if (action === "signout") {
+      await cloudBackup.disconnectAccount();
+      cloudAccount = null;
+      cloudStatus = "Signed out.";
+    } else if (action === "save") {
+      const payload = JSON.stringify(state);
+      if (new Blob([payload]).size > 900000) throw Error("This backup is too large. Use Export JSON.");
+      await cloudBackup.uploadBackup(payload);
+      cloudStatus = "Saved to Firebase.";
+    } else if (action === "restore") {
+      const payload = await cloudBackup.downloadBackup();
+      if (payload === null) {
+        cloudStatus = "No cloud backup for this account yet.";
+      } else {
+        const backup = parseBackup(payload);
+        if (confirm("Replace this device’s progress with your cloud backup?")) {
+          const previous = state;
+          state = backup;
+          if (save()) cloudStatus = "Cloud backup restored.";
+          else {
+            state = previous;
+            cloudStatus = "Could not save the restored backup on this device.";
+          }
+        } else cloudStatus = "Restore canceled.";
+      }
+    }
+  } catch (error) {
+    cloudStatus = (error.code || error.name === "TypeError")
+      ? "Firebase could not complete the request (" + (error.code || "connection error") + ")."
+      : error.message;
+  } finally {
+    cloudBusy = false;
+    if (tab === "settings") render();
+  }
+}
+
 function settings() {
   return (
-    header("Personal tracker", "Settings") +
-    '<div class="card"><h2>Install on your phone</h2><p class="small spaced">iPhone: open in Safari, tap Share, then Add to Home Screen. Android: open in Chrome, tap the menu and select Add to Home screen or Install app.</p><button class="btn spaced" onclick="install()">Install app</button></div><div class="card"><h2>Backup your data</h2><p class="small spaced">Your progress is stored in this browser only. Export a backup before switching phones or clearing browser data. Import it on another device.</p><div class="row spaced"><button class="btn" onclick="exportData()">Export JSON</button><button class="btn secondary" onclick="document.querySelector(\'#import\').click()">Import backup</button></div></div><button class="btn secondary" onclick="go(\'home\')">Back to dashboard</button>'
+    header("Personal tracker", "Settings") + cloudSettings() +
+    '<div class="card"><h2>Install on your phone</h2><p class="small spaced">iPhone: open in Safari, tap Share, then Add to Home Screen. Android: open in Chrome, tap the menu and select Add to Home screen or Install app.</p><button class="btn spaced" onclick="install()">Install app</button></div><div class="card"><h2>Backup your data</h2><p class="small spaced">Download a JSON backup or import one from another device.</p><div class="row spaced"><button class="btn" onclick="exportData()">Export JSON</button><button class="btn secondary" onclick="document.querySelector(\'#import\').click()">Import backup</button></div></div><button class="btn secondary" onclick="go(\'home\')">Back to dashboard</button>'
   );
 }
 function render() {
@@ -738,6 +821,7 @@ function render() {
 }
 function go(t) {
   tab = t;
+  if (t === "settings") loadCloudBackup().catch(() => {});
   addOpen = false;
   render();
   document.getElementById("app").scrollTop = 0;
@@ -815,32 +899,37 @@ function exportData() {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+function parseBackup(payload) {
+  const s = JSON.parse(payload);
+  if (
+    !s ||
+    !s.done ||
+    !s.habit ||
+    !Array.isArray(s.entries) ||
+    !Array.isArray(s.learning) ||
+    !s.reviews ||
+    !s.extra
+  )
+    throw Error("Invalid format");
+  const rows = [
+    ...s.entries,
+    ...s.learning,
+    ...Object.values(s.extra).flat(),
+  ];
+  if (
+    rows.some(
+      (row) =>
+        !row ||
+        typeof row.id !== "string" ||
+        !/^[a-zA-Z0-9_-]+$/.test(row.id),
+    )
+  )
+    throw Error("Invalid record");
+  return s;
+}
 document.querySelector("#import").addEventListener("change", async (e) => {
   try {
-    let s = JSON.parse(await e.target.files[0].text());
-    if (
-      !s.done ||
-      !s.habit ||
-      !Array.isArray(s.entries) ||
-      !Array.isArray(s.learning) ||
-      !s.reviews ||
-      !s.extra
-    )
-      throw Error("Invalid format");
-    const rows = [
-      ...s.entries,
-      ...s.learning,
-      ...Object.values(s.extra).flat(),
-    ];
-    if (
-      rows.some(
-        (row) =>
-          !row ||
-          typeof row.id !== "string" ||
-          !/^[a-zA-Z0-9_-]+$/.test(row.id),
-      )
-    )
-      throw Error("Invalid record");
+    const s = parseBackup(await e.target.files[0].text());
     if (confirm("Replace current records with this backup?")) {
       state = s;
       save();
