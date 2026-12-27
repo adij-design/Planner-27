@@ -2118,3 +2118,93 @@ body {
 .goal.done .goaltext {
   color: var(--soft);
 }
+
+/* Green glass controls across the planner */
+.mode-switch,
+.stepper button,
+.tabs button,
+.field input,
+.field select,
+.field textarea,
+.row select {
+  border-color: var(--line);
+  background: #f3f9f0;
+  color: var(--ink);
+}
+.stepper button,
+.mode-switch button.active,
+.tabs .selected {
+  border-color: #c9dfc6;
+  background: #e7f4e2;
+  color: var(--purple);
+}
+.mode-switch button,
+.back,
+.month.active b,
+.year-link,
+.icon-button {
+  color: var(--purple);
+}
+.habitrow,
+.listentry,
+.goal {
+  border-color: var(--line);
+}
+.card,
+.sheet,
+.routines .routine,
+.routines .routine:last-child,
+.quote-card {
+  background: linear-gradient(145deg, #ffffffd9, #f5fbf3b8);
+  backdrop-filter: blur(12px);
+}
+.goal input:checked::after {
+  content: "";
+  width: 10px;
+  height: 5px;
+  border: solid #fff;
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+.goal input:focus-visible,
+.motivation textarea:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+.routine .goaltext .goal-label {
+  display: table;
+  margin-top: 3px;
+  padding: 1px 7px;
+  border: 1px solid #d7e7d4;
+  border-radius: 12px;
+  background: #edf6e9;
+  color: #345e41;
+  font-weight: 650;
+}
+.motivation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  padding: 12px;
+}
+.motivation label {
+  color: var(--soft);
+  font-size: 12px;
+  font-weight: 650;
+}
+.motivation textarea {
+  grid-column: 1;
+  width: 100%;
+  padding: 5px 7px;
+  resize: vertical;
+  border: 1px solid #dce7db;
+  border-radius: 9px;
+  background: #ffffff8c;
+  color: var(--ink);
+  font: 500 15px/1.4 DM, sans-serif;
+}
+.motivation .icon-button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+}

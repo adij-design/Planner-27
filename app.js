@@ -221,7 +221,7 @@ const ANNUAL = [
   "Read 6 books",
 ];
 const KEY = "aditya-planner-2027-v1:" + location.pathname.replace(/[^/]*$/, "");
-let state = {
+const emptyState = {
   done: {},
   habit: {},
   entries: [],
@@ -229,6 +229,7 @@ let state = {
   reviews: {},
   extra: {},
 };
+let state = structuredClone(emptyState);
 try {
   const old = JSON.parse(localStorage.getItem(KEY));
   if (old && typeof old === "object") state = { ...state, ...old };
@@ -249,9 +250,10 @@ function localDate(d) {
     String(d.getDate()).padStart(2, "0")
   );
 }
-function save() {
+function save(sync = true) {
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
+    if (sync) queueCloudSync();
     return true;
   } catch {
     alert("Storage is full or unavailable. Export a backup.");
@@ -444,14 +446,43 @@ function garden(completed, total) {
 }
 function homeCheck(t) {
   const done = !!state.done[t.id];
-  const icon = { AI: "learning", Learning: "learning", Finance: "finance", Business: "finance" }[t.cat] || "habits";
   return `<label class="goal routine${done ? " done" : ""}">
     <span class="goal-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icons[icon]}</svg></span>
-    <span class="goaltext"><span>${esc(t.label)}</span><small>${esc(t.cat)}</small></span>
+      stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 13 4 4 9-9M18 3v4m-2-2h4M19 14v4m-2-2h4"/></svg></span>
+    <span class="goaltext"><span>${esc(t.label)}</span><small class="goal-label">${esc(t.cat)}</small></span>
     <input type="checkbox" ${done ? "checked" : ""} onchange="toggle('${esc(t.id)}',this.checked)">
   </label>`;
 }
+function motivationCard(today) {
+  const message = state.motivation || quotes[(today.getDate() - 1) % quotes.length];
+  return `<div class="quote-card motivation">
+    <label for="motivation-line">Motivation</label>
+    <textarea id="motivation-line" rows="2" maxlength="220"
+      onchange="saveMotivation(this)">${esc(message)}</textarea>
+    <button type="button" class="icon-button" aria-label="Show another motivation line"
+      title="Show another motivation line" onclick="refreshMotivation()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 11-1l3 6M4 12l3 6a7 7 0 0 0 11-1"/>
+      </svg>
+    </button>
+  </div>`;
+}
+
+function saveMotivation(field) {
+  const message = field.value.trim();
+  if (message) state.motivation = message;
+  else delete state.motivation;
+  field.value = message || quotes[(new Date().getDate() - 1) % quotes.length];
+  save();
+}
+
+function refreshMotivation() {
+  const field = document.querySelector("#motivation-line");
+  field.value = quotes[(quotes.indexOf(field.value) + 1) % quotes.length];
+  saveMotivation(field);
+}
+
 function home() {
   let [a, b] = stats(),
     [x, y] = stats(month),
@@ -463,7 +494,6 @@ function home() {
       month: "long",
       year: "numeric",
     });
-  let q = quotes[(today.getDate() - 1) % quotes.length];
   return (
     '<header class="home-header"><div><p class="date-line">' +
     esc(day) +
@@ -486,9 +516,8 @@ function home() {
           : "View all " + list.length + " goals") +
         "</button>"
       : "") +
-    '<div class="quote-card"><span class="quote-mark">“</span><p>' +
-    esc(q) +
-    '</p></div><button class="year-link" onclick="go(\'calendar\')">2027 progress <b>' +
+    motivationCard(today) +
+    '<button class="year-link" onclick="go(\'calendar\')">2027 progress <b>' +
     a +
     " of " +
     b +
@@ -716,27 +745,38 @@ let cloudLoading;
 let cloudAccount;
 let cloudBusy = false;
 let cloudStatus = "";
+let cloudTimer;
+let cloudQueued = false;
+const CLOUD_KEY = KEY + ":sync";
 
 function cloudSettings() {
   const disabled = cloudBusy ? " disabled" : "";
-  return '<div class="card"><h2>Cloud backup</h2>' +
-    '<p class="small spaced">Save a copy to Firebase and restore it on another device with the same Google account.</p>' +
+  return '<div class="card"><h2>Firebase sync</h2>' +
+    '<p class="small spaced">Your planner saves on this device. Sign in to sync it with Firebase.</p>' +
     (cloudAccount
       ? '<p class="small spaced">' + esc(cloudAccount.email) + '</p>' +
-        '<div class="row spaced"><button class="btn" onclick="cloudAction(\'save\')"' + disabled + '>Save to cloud</button>' +
-        '<button class="btn secondary" onclick="cloudAction(\'restore\')"' + disabled + '>Restore from cloud</button></div>' +
-        '<button class="btn secondary spaced" onclick="cloudAction(\'signout\')"' + disabled + '>Sign out</button>'
+        '<div class="row spaced"><button class="btn" onclick="cloudAction(\'auto\')"' + disabled + '>Sync now</button>' +
+        '<button class="btn secondary" onclick="cloudAction(\'restore\')"' + disabled + '>Use cloud data</button></div>' +
+        '<div class="row spaced"><button class="btn secondary" onclick="cloudAction(\'save\')"' + disabled + '>Keep this device’s data</button>' +
+        '<button class="btn secondary" onclick="cloudAction(\'signout\')"' + disabled + '>Sign out</button></div>'
       : '<button class="btn spaced" onclick="cloudAction(\'signin\')"' + disabled + '>Sign in with Google</button>') +
-    '<p class="small spaced" role="status">' + esc(cloudStatus) + '</p></div>';
+    '<p id="cloud-status" class="small spaced" role="status">' + esc(cloudStatus) + '</p></div>';
+}
+
+function setCloudStatus(message) {
+  cloudStatus = message;
+  const status = document.querySelector("#cloud-status");
+  if (status) status.textContent = message;
 }
 
 function loadCloudBackup() {
   if (!cloudLoading) {
-    cloudLoading = import("./firebase-backup.js").then((module) => {
+    cloudLoading = import("./firebase-backup.js?v=13").then((module) => {
       cloudBackup = module;
       module.watchAccount((account) => {
         cloudAccount = account;
         if (tab === "settings") render();
+        if (account) queueCloudSync();
       });
     }).catch((error) => {
       cloudLoading = undefined;
@@ -746,53 +786,111 @@ function loadCloudBackup() {
   return cloudLoading;
 }
 
+function queueCloudSync() {
+  if (!cloudAccount) return;
+  clearTimeout(cloudTimer);
+  cloudTimer = setTimeout(() => cloudAction("auto"), 350);
+}
+
+function applyCloudState(payload) {
+  const previous = state;
+  state = parseBackup(payload);
+  if (!save(false)) {
+    state = previous;
+    throw Error("Could not save the cloud data on this device.");
+  }
+  render();
+}
+
+async function syncCloudState(action) {
+  const account = cloudAccount;
+  if (!account) return;
+  const local = JSON.stringify(state);
+  const baseline = JSON.parse(localStorage.getItem(CLOUD_KEY));
+  const remote = await cloudBackup.downloadBackup();
+  if (account.uid !== cloudAccount?.uid) return;
+  if (JSON.stringify(state) !== local) {
+    cloudQueued = true;
+    return;
+  }
+
+  let synced = local;
+  if (action === "restore") {
+    if (remote === null) {
+      setCloudStatus("There’s no cloud data for this account yet.");
+      return;
+    }
+    applyCloudState(remote);
+    synced = remote;
+  } else if (action === "auto" && baseline && baseline.uid !== account.uid) {
+    setCloudStatus("This device has data from another account. Choose which copy to use in Settings.");
+    return;
+  } else if (action === "auto" && remote !== null && remote !== local &&
+      (local === baseline?.payload || local === JSON.stringify(emptyState))) {
+    if (document.activeElement?.matches("input, select, textarea") || addOpen) {
+      setCloudStatus("Cloud changes are available. Finish editing, then sync in Settings.");
+      return;
+    }
+    applyCloudState(remote);
+    synced = remote;
+  } else if (action === "save" || local !== remote) {
+    const canUpload = action === "save" || (baseline ? remote === baseline.payload : remote === null);
+    if (!canUpload) {
+      setCloudStatus("This device and Firebase have different data. Choose which copy to keep.");
+      return;
+    }
+    if (new Blob([local]).size > 900000) throw Error("This planner is too large to sync. Use Export JSON.");
+    if (!(await cloudBackup.uploadBackup(local, remote))) {
+      setCloudStatus("The cloud copy changed while syncing. Sync again to review it.");
+      return;
+    }
+  }
+
+  localStorage.setItem(CLOUD_KEY, JSON.stringify({ uid: account.uid, payload: synced }));
+  setCloudStatus("Saved on this device and in Firebase.");
+}
+
 async function cloudAction(action) {
-  if (cloudBusy) return;
-  if (action === "save" && !confirm("Replace any existing cloud backup with this device’s progress?")) return;
+  if (cloudBusy) {
+    if (action === "auto") cloudQueued = true;
+    return;
+  }
+  if (action === "save" && !confirm("Replace the Firebase copy with the data on this device?")) return;
+  if (action === "restore" && !confirm("Replace this device’s planner data with the Firebase copy?")) return;
 
   cloudBusy = true;
-  cloudStatus = action === "signin" ? "Connecting to Firebase…" : "Working…";
-  render();
+  setCloudStatus("Connecting to Firebase…");
   try {
     if (!cloudBackup) await loadCloudBackup();
     if (action === "signin") {
       cloudAccount = (await cloudBackup.connectAccount()).user;
-      cloudStatus = "Signed in. Choose Save to cloud or Restore from cloud.";
+      await syncCloudState("auto");
     } else if (action === "signout") {
       await cloudBackup.disconnectAccount();
       cloudAccount = null;
-      cloudStatus = "Signed out.";
-    } else if (action === "save") {
-      const payload = JSON.stringify(state);
-      if (new Blob([payload]).size > 900000) throw Error("This backup is too large. Use Export JSON.");
-      await cloudBackup.uploadBackup(payload);
-      cloudStatus = "Saved to Firebase.";
-    } else if (action === "restore") {
-      const payload = await cloudBackup.downloadBackup();
-      if (payload === null) {
-        cloudStatus = "No cloud backup for this account yet.";
-      } else {
-        const backup = parseBackup(payload);
-        if (confirm("Replace this device’s progress with your cloud backup?")) {
-          const previous = state;
-          state = backup;
-          if (save()) cloudStatus = "Cloud backup restored.";
-          else {
-            state = previous;
-            cloudStatus = "Could not save the restored backup on this device.";
-          }
-        } else cloudStatus = "Restore canceled.";
-      }
+      setCloudStatus("Signed out. Your progress is still saved on this device.");
+    } else {
+      await syncCloudState(action);
     }
   } catch (error) {
-    cloudStatus = (error.code || error.name === "TypeError")
-      ? "Firebase could not complete the request (" + (error.code || "connection error") + ")."
-      : error.message;
+    setCloudStatus(error.code || error.name === "TypeError"
+      ? "Firebase sync unavailable (" + (error.code || "connection error") + "). Your progress is saved on this device."
+      : error.message);
   } finally {
     cloudBusy = false;
     if (tab === "settings") render();
+    if (cloudQueued) {
+      cloudQueued = false;
+      queueCloudSync();
+    }
   }
 }
+
+window.addEventListener("online", queueCloudSync);
+window.addEventListener("focus", queueCloudSync);
+document.addEventListener("focusout", (event) => {
+  if (event.target.matches("input, select, textarea")) queueCloudSync();
+});
 
 function settings() {
   return (
@@ -947,3 +1045,5 @@ async function install() {
 if (location.protocol === "https:" && "serviceWorker" in navigator)
   navigator.serviceWorker.register("./sw.js").catch(() => {});
 render();
+
+if (location.protocol !== "file:") loadCloudBackup().catch(() => {});

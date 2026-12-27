@@ -23,4 +23,4 @@ In the Firebase console for `planner-27`:
 2. In Authentication → Settings → Authorized domains, add `adij-design.github.io`.
 3. Create the default Cloud Firestore database in production mode, then publish the rules in `firestore.rules` from the Rules tab. If the project already has Firestore rules, add the `plannerBackups` match to the existing rules.
 
-Open the deployed planner and choose Settings → Cloud backup. Sign in with Google, then select **Save to cloud** on the device with your current progress. On another device, sign in to the same account and select **Restore from cloud**. Cloud backups are manual and contain the entire planner, including expenses and goals. Each save replaces the prior backup for that account. Local saves and JSON export also work offline.
+Open the deployed planner and choose Settings → Firebase sync. Sign in with the same Google account on each device. The planner saves changes locally first and syncs them automatically when Firebase is available. If both copies changed, Settings lets you choose which copy to keep. JSON export stays available for independent backups.

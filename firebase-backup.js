@@ -3,8 +3,8 @@ import {
   getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut,
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
 import {
-  doc, getDoc, getFirestore, serverTimestamp, setDoc,
-} from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore-lite.js";
+  doc, getDocFromServer, getFirestore, runTransaction, serverTimestamp,
+} from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
 const app = initializeApp({
   apiKey: "AIzaSyDgl89QRiGSqJovWqYi6oA0LKfVMssmKEQ",
@@ -26,11 +26,18 @@ function backupDocument() {
   return doc(db, "plannerBackups", auth.currentUser.uid);
 }
 
-export async function uploadBackup(payload) {
-  await setDoc(backupDocument(), { payload, updatedAt: serverTimestamp() });
+export async function uploadBackup(payload, expected) {
+  const ref = backupDocument();
+  return runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    const current = snapshot.exists() ? snapshot.data().payload : null;
+    if (current !== expected) return false;
+    transaction.set(ref, { payload, updatedAt: serverTimestamp() });
+    return true;
+  });
 }
 
 export async function downloadBackup() {
-  const snapshot = await getDoc(backupDocument());
+  const snapshot = await getDocFromServer(backupDocument());
   return snapshot.exists() ? snapshot.data().payload : null;
 }
