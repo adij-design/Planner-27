@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = "planner-2027:" + scope + ":";
-const cacheName = prefix + "1";
+const cacheName = prefix + "2";
 const files = [
   "./",
   "./index.html",
