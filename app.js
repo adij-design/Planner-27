@@ -1009,6 +1009,7 @@ document.addEventListener("focusout", (event) => {
 function settings() {
   return (
     header("Personal tracker", "Settings") + cloudSettings() +
+    '<div class="card"><h2>Spreadsheet export</h2><p class="small spaced">Download an editable workbook with your goals, habits, monthly scores, learning, income, and expenses. In Google Sheets, use File → Import → Upload to open it.</p><button class="btn spaced" onclick="exportSpreadsheet(this)">Export for Google Sheets</button><p id="spreadsheet-export-status" class="small" role="status"></p></div>' +
     '<div class="card"><h2>Install on your phone</h2><p class="small spaced">iPhone: open in Safari, tap Share, then Add to Home Screen. Android: open in Chrome, tap the menu and select Add to Home screen or Install app.</p><button class="btn spaced" onclick="install()">Install app</button></div><div class="card"><h2>Backup your data</h2><p class="small spaced">Download a JSON backup or import one from another device.</p><div class="row spaced"><button class="btn" onclick="exportData()">Export JSON</button><button class="btn secondary" onclick="document.querySelector(\'#import\').click()">Import backup</button></div></div><button class="btn secondary" onclick="go(\'home\')">Back to dashboard</button>'
   );
 }
