@@ -1,0 +1,7 @@
+# Local credentials and environment overrides
+.env
+.env.*
+!.env.example
+*.local.js
+*service-account*.json
+*firebase-adminsdk*.json
