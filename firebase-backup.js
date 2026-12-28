@@ -3,7 +3,7 @@ import {
   getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut,
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
 import {
-  doc, getDocFromServer, getFirestore, runTransaction, serverTimestamp,
+  doc, getDocFromServer, getFirestore, onSnapshot, runTransaction, serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
 const app = initializeApp({
@@ -24,6 +24,12 @@ export const disconnectAccount = () => signOut(auth);
 function backupDocument() {
   if (!auth.currentUser) throw new Error("Sign in first.");
   return doc(db, "plannerBackups", auth.currentUser.uid);
+}
+
+export function watchBackup(onChange, onError) {
+  return onSnapshot(backupDocument(), { includeMetadataChanges: true }, (snapshot) => {
+    if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) onChange();
+  }, onError);
 }
 
 export async function uploadBackup(payload, expected) {

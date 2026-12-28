@@ -849,6 +849,7 @@ let cloudAccount;
 let cloudBusy = false;
 let cloudStatus = "";
 let cloudTimer;
+let stopCloudWatch;
 let cloudQueued = false;
 const CLOUD_KEY = KEY + ":sync";
 
@@ -874,12 +875,20 @@ function setCloudStatus(message) {
 
 function loadCloudBackup() {
   if (!cloudLoading) {
-    cloudLoading = import("./firebase-backup.js?v=13").then((module) => {
+    cloudLoading = import("./firebase-backup.js?v=16").then((module) => {
       cloudBackup = module;
       module.watchAccount((account) => {
+        stopCloudWatch?.();
+        stopCloudWatch = undefined;
+        clearTimeout(cloudTimer);
         cloudAccount = account;
         if (tab === "settings") render();
-        if (account) queueCloudSync();
+        if (account) {
+          stopCloudWatch = module.watchBackup(queueCloudSync, (error) => {
+            setCloudStatus("Live sync unavailable (" + error.code + "). Changes save on this device.");
+          });
+          queueCloudSync();
+        }
       });
     }).catch((error) => {
       cloudLoading = undefined;
