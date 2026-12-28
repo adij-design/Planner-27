@@ -1,19 +1,20 @@
 const scope = self.registration.scope;
 const prefix = "planner-2027:" + scope + ":";
-const cacheName = prefix + "21";
+const cacheName = prefix + "22";
 const files = [
   "./",
   "./index.html",
-  "./style.css?v=15",
+  "./style.css?v=22",
+  "./green-grain.png",
   "./app.js?v=20",
   "./document-export.js?v=21",
   "./vendor/docx-9.5.1.js",
   "./firebase-backup.js?v=17",
   "./dm-sans.woff2",
   "./fraunces.woff2",
-  "./manifest.json",
-  "./icon.png",
-  "./icon512.png",
+  "./manifest.json?v=22",
+  "./icon.png?v=22",
+  "./icon512.png?v=22",
 ];
 self.addEventListener("install", (event) =>
   event.waitUntil(

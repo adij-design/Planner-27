@@ -2312,3 +2312,36 @@ body {
 .roadmap-branch li + li {
   margin-top: 4px;
 }
+
+/* Fine, static grain over the mint and sage surfaces. */
+:root {
+  --green-grain: url("green-grain.png");
+}
+body {
+  background-color: #f4f9ef;
+  background-image: var(--green-grain),
+    radial-gradient(ellipse at 17% 0, #d3e8c5, transparent 74%),
+    linear-gradient(145deg, #e0efd6, #edf6e7 54%, #f7faf4);
+  background-size: 128px 128px, 100% 440px, 100% 100%;
+  background-repeat: repeat, no-repeat, no-repeat;
+}
+.plot {
+  background-image: var(--green-grain),
+    radial-gradient(ellipse at 78% 65%, #d5ebbb, transparent 70%),
+    linear-gradient(155deg, #f9fcf1, #e2efd1);
+  background-size: 128px 128px, auto, auto;
+}
+.garden-art::before {
+  background-image: var(--green-grain),
+    radial-gradient(ellipse at 72% 30%, #d4ebb0, transparent 50%),
+    linear-gradient(175deg, #bbd98d 15%, #79ae68 85%);
+  background-size: 128px 128px, auto, auto;
+}
+.hero,
+.roadmap-canvas {
+  background-image: var(--green-grain), linear-gradient(145deg, #ecf6e4, #d9eace);
+  background-size: 128px 128px, auto;
+}
+#nav {
+  background-image: linear-gradient(135deg, #fdfff8f5, #edf6e7eb);
+}
