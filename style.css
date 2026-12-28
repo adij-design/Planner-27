@@ -2469,3 +2469,22 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .launch-splash { display: none; }
 }
+
+.receipt-pick {
+  margin-bottom: 14px;
+}
+#receipt-dialog {
+  max-width: min(480px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  color: var(--ink);
+}
+#receipt-dialog::backdrop {
+  background: #172c20a6;
+}
+#receipt-preview {
+  width: 100%;
+  max-height: 190px;
+  object-fit: contain;
+  border-radius: 12px;
+  background: #f1f7ee;
+}

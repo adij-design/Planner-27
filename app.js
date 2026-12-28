@@ -784,12 +784,15 @@ function learning() {
   );
 }
 function finance() {
-  let [i, e] = totals(() => true),
+  let [i, e] = totals((entry) => entry.date.startsWith("2027-")),
     [mi, me] = totals((x) =>
       x.date.startsWith("2027-" + String(month + 1).padStart(2, "0")),
     );
   return (
     header("2027", "Expenses & income") +
+    (typeof receiptNotice !== "undefined" && receiptNotice
+      ? '<p class="card" role="status">' + esc(receiptNotice) + "</p>" : "") +
+    '<button type="button" class="btn secondary receipt-pick" onclick="document.querySelector(\'#receipt-file\').click()">Import receipt screenshot</button>' +
     '<div class="hero"><div class="eyebrow">2027 income target</div><div class="big">' +
     money(i) +
     "</div>" +
