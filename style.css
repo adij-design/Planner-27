@@ -1605,132 +1605,148 @@ h2,
 }
 .garden-art {
   position: relative;
-  min-height: 116px;
+  height: 116px;
   width: 100%;
+  overflow: hidden;
+  isolation: isolate;
   pointer-events: none;
 }
 .garden-art::before {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 86px;
-  border-radius: 48% 46% 0 0 / 35% 39% 0 0;
-  background:
-    radial-gradient(ellipse at 72% 30%, #d1ee88, transparent 50%),
-    linear-gradient(175deg, #bfdf76 15%, #7db65d 85%);
-  box-shadow: inset 0 -6px #48764d30;
+  inset: 22px -8% -12px;
+  border-radius: 48% 52% 0 0 / 36% 32% 0 0;
+  background: var(--green-grain),
+    radial-gradient(ellipse at 25% 16%, #d7edab, transparent 57%),
+    radial-gradient(ellipse at 82% 55%, #a0c578, transparent 68%),
+    linear-gradient(162deg, #c1dc95, #79ac6a 85%);
+  background-size: 128px 128px, auto, auto, auto;
+  box-shadow: inset 0 -13px #4a78442b;
   content: "";
 }
-.garden-plant {
-  --petal: #e86aa8;
-  --light: #ffd3e5;
-  --center: #ffe780;
+.garden-art::after {
   position: absolute;
-  left: var(--left);
-  bottom: var(--bottom);
-  z-index: var(--row);
-  width: 30px;
-  height: 31px;
+  inset: auto -8% -23px;
+  height: 37px;
+  border-radius: 50%;
+  background: #5c995f;
+  opacity: .36;
+  z-index: -1;
+  content: "";
+}
+.garden-starters {
+  position: absolute;
+  z-index: 1;
+  inset: 1px 0 auto;
+  height: 54px;
+}
+.garden-starter {
+  position: absolute;
+  left: var(--position);
+  bottom: 0;
+  width: clamp(8px, 3.5%, 16px);
+  height: 15px;
   translate: -50% 0;
-  transform-origin: 50% 90%;
 }
-.garden-stem,
-.garden-leaf,
-.garden-petals {
+.garden-starter:nth-child(2n) { height: 17px; }
+.garden-starter:nth-child(3n) { bottom: 2px; }
+.garden-starter .garden-bloom { width: 100%; height: 100%; }
+.garden-plots {
   position: absolute;
+  z-index: 2;
+  inset: 34px 4% 7px;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-template-rows: repeat(6, minmax(0, 1fr));
 }
-.garden-stem {
-  inset: 10px 10px 3px 13px;
-  border-left: 3px solid #318457;
-  border-radius: 75% 0 0 27%;
-  transform: rotate(-9deg);
-}
-.garden-leaf {
-  bottom: 6px;
-  left: 15px;
-  width: 11px;
-  height: 5px;
-  border-radius: 90% 10% 90% 10%;
-  background: linear-gradient(120deg, #488a59, #9ac462);
-  transform: rotate(-24deg);
-}
-.garden-petals {
-  inset: 0 3px auto;
-  height: 23px;
-  transform: rotate(-11deg);
-  background:
-    radial-gradient(circle at 50% 48%, var(--center) 0 16%, transparent 19%),
-    radial-gradient(ellipse at 50% 24%, var(--light) 0%, var(--petal) 23%, transparent 26%),
-    radial-gradient(ellipse at 24% 48%, var(--light) 0%, var(--petal) 23%, transparent 26%),
-    radial-gradient(ellipse at 76% 48%, var(--petal) 0 23%, transparent 26%),
-    radial-gradient(ellipse at 50% 72%, var(--petal) 0 23%, transparent 26%);
-}
-.clover, .fern, .sapling {
-  --petal: #4d9b59;
-  --light: #a7ca69;
-  --center: #87b952;
-}
-.daisy {
-  --petal: #f6b53d;
-  --light: #ffda6f;
-  --center: #9d641f;
-}
-.iris {
-  --petal: #716bd8;
-  --light: #aab5ff;
-  --center: #e1e8a0;
-}
-.poppy {
-  --petal: #e56d58;
-  --light: #ffad7b;
-  --center: #57355a;
-}
-.tulip .garden-petals {
-  inset: 1px 6px auto;
+.garden-cluster {
+  grid-column: calc(var(--column) + 1);
+  grid-row: calc(var(--row) + 1);
+  align-self: end;
+  justify-self: center;
+  position: relative;
+  width: min(100%, 23px);
   height: 17px;
-  border-radius: 21% 24% 54% 50%;
-  background: linear-gradient(120deg, #ffc27e, #d971b7 75%);
-  clip-path: polygon(0 2%, 28% 30%, 56% 0, 76% 28%, 100% 5%, 100% 100%, 0 100%);
+  transform: translateY(calc(var(--row) * .35px)) rotate(var(--lean));
+  transform-origin: center bottom;
 }
-.fern .garden-petals {
-  inset: 2px 8px auto;
-  height: 25px;
-  border-radius: 90% 10% 85% 15%;
-  background: repeating-linear-gradient(143deg, #478c59 0 2px, #a4c56b 2px 4px, transparent 4px 5px);
+.garden-bloom {
+  position: absolute;
+  bottom: 0;
+  width: 48%;
+  height: 92%;
+  transform-origin: center bottom;
 }
-.cactus .garden-petals {
-  inset: 4px 4px auto;
-  height: 24px;
+.bloom-left { left: 4%; height: 81%; transform: rotate(-8deg); }
+.bloom-right { right: 3%; transform: rotate(9deg); }
+.bloom-middle { left: 27%; height: 100%; }
+.three-blooms .bloom-left,
+.three-blooms .bloom-right { height: 71%; }
+.garden-bloom::before {
+  position: absolute;
+  inset: 22% 0 0;
   background:
-    radial-gradient(circle at 55% 15%, #e885ac 0 14%, transparent 16%),
-    radial-gradient(ellipse at 56% 55%, #4c9d7c 0 43%, transparent 45%),
-    radial-gradient(ellipse at 16% 42%, #74ba86 0 24%, transparent 26%);
+    linear-gradient(80deg, transparent 41%, #345e42 42% 57%, transparent 58%),
+    radial-gradient(ellipse at 67% 58%, #649954 0 15%, transparent 19%);
+  content: "";
 }
-.sapling .garden-petals {
-  inset: 2px 4px auto;
-  height: 20px;
-  border-radius: 60% 49% 56% 41%;
-  background: radial-gradient(at 35% 20%, #c9dd72, #518e65 77%);
+.garden-bloom::after {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 58%;
+  background:
+    radial-gradient(circle at 50% 50%, var(--center) 0 19%, transparent 22%),
+    radial-gradient(ellipse at 50% 23%, var(--petal) 0 27%, transparent 30%),
+    radial-gradient(ellipse at 25% 50%, var(--petal) 0 28%, transparent 31%),
+    radial-gradient(ellipse at 75% 50%, var(--petal) 0 28%, transparent 31%),
+    radial-gradient(ellipse at 50% 75%, var(--petal) 0 28%, transparent 31%);
+  content: "";
 }
-.cosmos .garden-petals {
-  --petal: #5ca9be;
-  --light: #b7e5dd;
+.tulip .garden-bloom::after,
+.bluebell .garden-bloom::after {
+  background: linear-gradient(135deg, var(--petal) 48%, var(--center));
+  clip-path: polygon(2% 12%, 32% 28%, 50% 0, 70% 28%, 98% 12%, 86% 77%, 62% 100%, 38% 100%, 14% 77%);
 }
-.is-growing {
-  animation: garden-grow 690ms var(--growth-delay, 0ms) cubic-bezier(.2, .65, .3, 1.15) both;
+.bluebell .garden-bloom::after { rotate: 180deg; }
+.iris .garden-bloom::after,
+.fern .garden-bloom::after {
+  background: linear-gradient(120deg, var(--petal), var(--center));
+  border-radius: 90% 12% 85% 15%;
+  rotate: -14deg;
 }
-.is-growing .garden-petals {
-  animation: garden-bloom 410ms calc(280ms + var(--growth-delay, 0ms)) ease-out both;
+.lavender .garden-bloom::after,
+.berry .garden-bloom::after {
+  background:
+    radial-gradient(circle at 48% 22%, var(--petal) 0 22%, transparent 26%),
+    radial-gradient(circle at 68% 55%, var(--center) 0 23%, transparent 27%),
+    radial-gradient(circle at 35% 76%, var(--petal) 0 23%, transparent 27%);
 }
+.fan-flower .garden-bloom::after {
+  background: repeating-conic-gradient(from -90deg at 50% 98%, var(--petal) 0 23deg, #d7eee8 24deg 27deg);
+  border-radius: 100% 100% 0 0;
+  border-bottom: 2px solid var(--center);
+}
+.crown-flower .garden-bloom::after {
+  background:
+    radial-gradient(circle at 16% 15%, var(--petal) 0 18%, transparent 20%),
+    radial-gradient(circle at 50% 10%, var(--petal) 0 20%, transparent 22%),
+    radial-gradient(circle at 84% 15%, var(--petal) 0 18%, transparent 20%),
+    linear-gradient(0deg, var(--center) 0 58%, transparent 59%);
+  border-radius: 20% 20% 53% 53%;
+}
+.garden-starter .garden-bloom::before {
+  background:
+    linear-gradient(90deg, transparent 46%, #487945 47% 54%, transparent 55%),
+    radial-gradient(ellipse at 29% 68%, #7da446 0 15%, transparent 17%),
+    radial-gradient(ellipse at 72% 52%, #8eaf4c 0 15%, transparent 17%);
+}
+.garden-cluster.is-growing .garden-bloom {
+  animation: garden-grow 650ms cubic-bezier(.2, .65, .3, 1.15) both;
+}
+.garden-cluster.is-growing .bloom-right { animation-delay: 65ms; }
+.garden-cluster.is-growing .bloom-middle { animation-delay: 125ms; }
 @keyframes garden-grow {
-  from { scale: 0.5 0.15; opacity: 0; }
-  to { scale: 1; }
-}
-@keyframes garden-bloom {
-  0% { scale: 0.36; opacity: 0.35; }
-  65% { scale: 1.19; opacity: 1; }
-  100% { scale: 1; opacity: 1; }
+  from { scale: .5 .15; opacity: 0; }
+  to { scale: 1; opacity: 1; }
 }
 .checklist-heading {
   margin: 18px 0 0;
@@ -2329,12 +2345,6 @@ body {
   background-image: var(--green-grain),
     radial-gradient(ellipse at 78% 65%, #d5ebbb, transparent 70%),
     linear-gradient(155deg, #f9fcf1, #e2efd1);
-  background-size: 128px 128px, auto, auto;
-}
-.garden-art::before {
-  background-image: var(--green-grain),
-    radial-gradient(ellipse at 72% 30%, #d4ebb0, transparent 50%),
-    linear-gradient(175deg, #bbd98d 15%, #79ae68 85%);
   background-size: 128px 128px, auto, auto;
 }
 .hero,

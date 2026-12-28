@@ -411,24 +411,39 @@ const quotes = [
   "Build the life you keep imagining.",
   "Every effort is a seed. Keep showing up.",
 ];
-function gardenPlantCount(completed) {
-  return 8 + 2 * completed + Math.floor(completed / 2);
+const GARDEN_PALETTE = [
+  ["daisy", "#fff1bb", "#de961f"], ["poppy", "#e97380", "#7f324f"],
+  ["tulip", "#ef97b8", "#aa477a"], ["lavender", "#9b85d4", "#5b449f"],
+  ["iris", "#8fa2ed", "#575cc1"], ["berry", "#ef8d5e", "#a74949"],
+  ["cosmos", "#e7a2dc", "#ffdc73"], ["marigold", "#f4b84b", "#be6f22"],
+  ["fern", "#a0cf72", "#497e52"], ["bluebell", "#81b8d7", "#447ca4"],
+  ["fan-flower", "#81b8d7", "#447ca4"], ["crown-flower", "#ef8d5e", "#575cc1"],
+];
+
+function gardenPlanting(goal, index, columns) {
+  // Each goal owns a plot. Its ID determines the flowers, so redraws never reshuffle them.
+  let seed = 0;
+  for (const letter of goal.id) seed = (Math.imul(seed, 31) + letter.charCodeAt(0)) >>> 0;
+  const row = index % 6;
+  const column = (Math.floor(index / 6) + row * 7) % columns;
+  const [variety, petal, center] = GARDEN_PALETTE[((seed ^ (seed >>> 7)) >>> 0) % GARDEN_PALETTE.length];
+  const hasThird = seed % 2 === 0;
+  return `<span class="garden-cluster ${variety}${hasThird ? " three-blooms" : ""}" data-goal-id="${esc(goal.id)}"
+    style="--column:${column};--row:${row};--petal:${petal};--center:${center};--lean:${seed % 17 - 8}deg">
+    <i class="garden-bloom bloom-left"></i><i class="garden-bloom bloom-right"></i>${hasThird ? '<i class="garden-bloom bloom-middle"></i>' : ""}
+  </span>`;
 }
 
 function garden(completed, total) {
-  const varieties = ["clover", "daisy", "tulip", "fern", "poppy", "cactus", "iris", "sapling", "cosmos"];
-  const flowers = Array.from({ length: gardenPlantCount(completed) }, (_, index) => {
-    const row = index % 3;
-    const column = Math.floor(index / 3);
-    // Spread each wave of blooms across the bed without moving existing plants.
-    const fraction = (0.12 + column * 0.618 + row * 0.31) % 1;
-    const left = 8 + 84 * fraction;
-    const bottom = 22 + (2 - row) * 24 + 6 * Math.sin(index * 2.4);
-    const variety = varieties[index % varieties.length];
-    return `<span class="garden-plant ${variety}" style="--left:${left}%;--bottom:${bottom}px;--row:${row}">
-      <i class="garden-stem"></i><i class="garden-leaf"></i><i class="garden-petals"></i>
-    </span>`;
-  }).join("");
+  const allGoals = MONTHS.flatMap((_, index) => tasks(index));
+  // Keep the original 102 goals in fixed plots before placing additional personal goals.
+  const planned = allGoals.filter((goal) => /^\d+-\d+$/.test(goal.id));
+  const extras = allGoals.filter((goal) => !/^\d+-\d+$/.test(goal.id));
+  const goals = [...planned, ...extras];
+  const columns = Math.max(17, Math.ceil(goals.length / 6));
+  const flowers = goals.map((goal, index) =>
+    state.done[goal.id] ? gardenPlanting(goal, index, columns) : ""
+  ).join("");
   return `<section class="plot">
     <div class="plot-copy">
       <div>
@@ -442,7 +457,15 @@ function garden(completed, total) {
       </button>
     </div>
     <div class="garden-art" aria-hidden="true">
-      ${flowers}
+      <div class="garden-starters">
+        ${[0, 2, 10, 7, 11, 6, 9, 1].map((varietyIndex, index) => {
+          const [variety, petal, center] = GARDEN_PALETTE[varietyIndex];
+          return `<span class="garden-starter ${variety}" style="--petal:${petal};--center:${center};--position:${7 + index * 12}%">
+            <i class="garden-bloom"></i>
+          </span>`;
+        }).join("")}
+      </div>
+      <div class="garden-plots" style="--columns:${columns}">${flowers}</div>
     </div>
   </section>`;
 }
@@ -1093,18 +1116,14 @@ function openMonth(i) {
   go("calendar");
 }
 function toggle(id, checked) {
+  const grew = checked && !state.done[id];
   state.done[id] = checked;
   save();
   render();
-  if (tab === "home" && checked) {
-    const [completed] = stats(month);
-    const plants = [...document.querySelectorAll(".garden-plant")];
-    if (completed > 0) {
-      plants.slice(gardenPlantCount(completed - 1)).forEach((plant, index) => {
-        plant.style.setProperty("--growth-delay", `${index * 85}ms`);
-        plant.classList.add("is-growing");
-      });
-    }
+  if (tab === "home" && grew) {
+    const planting = [...document.querySelectorAll(".garden-cluster")]
+      .find((cluster) => cluster.dataset.goalId === id);
+    planting?.classList.add("is-growing");
   }
 }
 function bump(i, d) {
