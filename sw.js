@@ -1,14 +1,14 @@
 const scope = self.registration.scope;
 const prefix = "planner-2027:" + scope + ":";
-const cacheName = prefix + "42";
+const cacheName = prefix + "43";
 const files = [
   "./",
   "./index.html",
-  "./style.css?v=42",
+  "./style.css?v=43",
   "./planner-splash.png?v=42",
   "./green-grain.png",
   "./app.js?v=40",
-  "./receipt-import.js?v=37",
+  "./receipt-import.js?v=43",
   "./vendor/tesseract-6.0.1.js",
   "./document-export.js?v=21",
   "./vendor/docx-9.5.1.js",

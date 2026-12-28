@@ -54,8 +54,7 @@ function receiptFields(text, { fromImage = false } = {}) {
     const source = line.slice(label[0].length).trim() || lines[index + 1] || "";
     const value = source.match(numberAfterLabel);
     if (!value) return [];
-    const marked = /^(?:₹|INR\b|Rs\.?\s|[R¥£]|[0-9]\s+(?=\d))/i.test(source);
-    return [{ amount: value[1], marked }];
+    return [value[1]];
   });
   const currency = new RegExp("(?:₹\\s*|\\b(?:INR|Rs\\.?)\\s*)" + amountToken, "gi");
   const matches = [...text.matchAll(currency)].map((match) => match[1]);
@@ -72,10 +71,10 @@ function receiptFields(text, { fromImage = false } = {}) {
     if (masked && !(fromImage && /^3[0-9]/.test(masked.replaceAll(",", ""))) && partyAmounts.some((value) => Number(value.replaceAll(",", "")) === Number(masked.replaceAll(",", "")))) matches.push(masked);
   }
   const ambiguousPrefix = (amount) => fromImage && /^3[0-9]/.test(amount.replaceAll(",", ""));
-  const ambiguousAmounts = labelled.filter(({ amount, marked }) => !marked && ambiguousPrefix(amount));
-  const reliableLabels = labelled.filter(({ amount, marked }) => marked || !ambiguousPrefix(amount))
-    .map(({ amount }) => amount);
-  const candidates = reliableLabels.length ? reliableLabels : matches;
+  // Every OCR source can misread ₹ as a glued 3, including a currency match.
+  const ambiguousAmounts = [...labelled, ...matches, ...partyAmounts].some(ambiguousPrefix);
+  const reliableLabels = labelled.filter((amount) => !ambiguousPrefix(amount));
+  const candidates = reliableLabels.length ? reliableLabels : matches.filter((amount) => !ambiguousPrefix(amount));
   const amounts = [...new Set(candidates.map((amount) => Number(amount.replaceAll(",", ""))))]
     .filter((amount) => amount > 0 && amount <= 100000000);
 
@@ -94,7 +93,7 @@ function receiptFields(text, { fromImage = false } = {}) {
   dates.delete("");
   return {
     amount: amounts.length === 1 ? amounts[0] : "",
-    amountNeedsReview: amounts.length !== 1 && (ambiguousAmounts.length > 0 || partyAmounts.some(ambiguousPrefix)),
+    amountNeedsReview: amounts.length !== 1 && ambiguousAmounts,
     date: dates.size === 1 ? [...dates][0] : "",
     label, type, successful,
     reference: utr ? "utr:" + utr : reference ? "transaction:" + reference.toUpperCase() : "",
@@ -264,7 +263,7 @@ async function readPdfReceipt(file, getWorker) {
     }
     const combined = pages.map(({ source }) => source).join("\n");
     if (completeReceiptFields(receiptFields(combined)) || pdf.numPages > 3) {
-      return combined;
+      return { text: combined, fromImage: false };
     }
 
     let worker;
@@ -284,7 +283,7 @@ async function readPdfReceipt(file, getWorker) {
       const { data } = await worker.recognize(canvas);
       text.push(data.text.trim() ? data.text : source);
     }
-    return text.join("\n");
+    return { text: text.join("\n"), fromImage: Boolean(worker) };
   } finally {
     await task.destroy();
   }
@@ -342,16 +341,17 @@ async function reviewReceipt(file) {
   try {
     const image = await receiptHash(await file.arrayBuffer());
     let text;
+    let fromImage = imageFile;
 
     if (imageFile) text = await recognizeReceipt(await getWorker(), file);
     else if (file.type === "text/plain") text = (await file.text()).slice(0, 16000);
-    else text = await readPdfReceipt(file, getWorker);
+    else ({ text, fromImage } = await readPdfReceipt(file, getWorker));
     if (timedOut || receiptImageUrl !== imageUrl) return;
     if (!imageFile && text.trim()) {
       receiptTextPreview.textContent = text.trim().slice(0, 4000);
       receiptTextPreview.hidden = false;
     }
-    const result = receiptFields(text, { fromImage: imageFile });
+    const result = receiptFields(text, { fromImage });
     const reference = result.reference
       ? await receiptHash(new TextEncoder().encode(result.reference)) : "";
     if (timedOut || receiptImageUrl !== imageUrl) return;

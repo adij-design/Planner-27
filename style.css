@@ -2608,3 +2608,7 @@ body {
   font-size: 13px;
   white-space: nowrap;
 }
+
+.receipt-quick:has(#receipt-dialog[open]) #capture-home {
+  display: none;
+}
