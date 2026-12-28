@@ -21,9 +21,16 @@ export const watchAccount = (callback) => onAuthStateChanged(auth, callback);
 export const connectAccount = () => signInWithPopup(auth, new GoogleAuthProvider());
 export const disconnectAccount = () => signOut(auth);
 
+// Firebase user IDs are identifiers. Firestore rules enforce access to the shared planner.
+export function plannerId(account) {
+  return account.uid === "t4Vdf1fD12UH8FXO52K4wufIDLG3"
+    ? "E15EpVennjPaW7Emq5WDeI4EMH03"
+    : account.uid;
+}
+
 function backupDocument() {
   if (!auth.currentUser) throw new Error("Sign in first.");
-  return doc(db, "plannerBackups", auth.currentUser.uid);
+  return doc(db, "plannerBackups", plannerId(auth.currentUser));
 }
 
 export function watchBackup(onChange, onError) {

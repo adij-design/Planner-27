@@ -2,11 +2,15 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /plannerBackups/{uid} {
-      function ownsBackup() {
-        return request.auth != null && request.auth.uid == uid;
+      function canAccessBackup() {
+        return request.auth != null && (
+          request.auth.uid == uid ||
+          (uid == 'E15EpVennjPaW7Emq5WDeI4EMH03'
+            && request.auth.uid == 't4Vdf1fD12UH8FXO52K4wufIDLG3')
+        );
       }
-      allow get: if ownsBackup();
-      allow create, update: if ownsBackup()
+      allow get: if canAccessBackup();
+      allow create, update: if canAccessBackup()
         && request.resource.data.keys().hasOnly(['payload', 'updatedAt'])
         && request.resource.data.payload is string
         && request.resource.data.payload.size() <= 900000

@@ -875,7 +875,7 @@ function setCloudStatus(message) {
 
 function loadCloudBackup() {
   if (!cloudLoading) {
-    cloudLoading = import("./firebase-backup.js?v=16").then((module) => {
+    cloudLoading = import("./firebase-backup.js?v=17").then((module) => {
       cloudBackup = module;
       module.watchAccount((account) => {
         stopCloudWatch?.();
@@ -917,7 +917,9 @@ function applyCloudState(payload) {
 async function syncCloudState(action) {
   const account = cloudAccount;
   if (!account) return;
+  const sharedId = cloudBackup.plannerId(account);
   const local = JSON.stringify(state);
+  const isEmpty = local === JSON.stringify(emptyState);
   const baseline = JSON.parse(localStorage.getItem(CLOUD_KEY));
   const remote = await cloudBackup.downloadBackup();
   if (account.uid !== cloudAccount?.uid) return;
@@ -934,11 +936,11 @@ async function syncCloudState(action) {
     }
     applyCloudState(remote);
     synced = remote;
-  } else if (action === "auto" && baseline && baseline.uid !== account.uid) {
+  } else if (action === "auto" && baseline && baseline.uid !== sharedId && !(isEmpty && remote !== null)) {
     setCloudStatus("This device has data from another account. Choose which copy to use in Settings.");
     return;
   } else if (action === "auto" && remote !== null && remote !== local &&
-      (local === baseline?.payload || local === JSON.stringify(emptyState))) {
+      (local === baseline?.payload || isEmpty)) {
     if (document.activeElement?.matches("input, select, textarea") || addOpen) {
       setCloudStatus("Cloud changes are available. Finish editing, then sync in Settings.");
       return;
@@ -958,7 +960,7 @@ async function syncCloudState(action) {
     }
   }
 
-  localStorage.setItem(CLOUD_KEY, JSON.stringify({ uid: account.uid, payload: synced }));
+  localStorage.setItem(CLOUD_KEY, JSON.stringify({ uid: sharedId, payload: synced }));
   setCloudStatus("Saved on this device and in Firebase.");
 }
 
