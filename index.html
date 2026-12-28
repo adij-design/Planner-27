@@ -11,12 +11,15 @@
     <link rel="manifest" href="manifest.json?v=29" />
     <link rel="icon" type="image/png" href="icon.png?v=22" />
     <link rel="apple-touch-icon" href="icon.png?v=22" />
+    <script>
+      if (new URLSearchParams(location.search).has("receipt")) document.documentElement.classList.add("receipt-quick");
+    </script>
     <title>Aditya · 2027 Planner</title>
-    <link rel="stylesheet" href="style.css?v=34" />
+    <link rel="stylesheet" href="style.css?v=39" />
   </head>
   <body>
     <div class="launch-splash" aria-hidden="true">
-      <img class="launch-logo" src="icon512.png?v=22" alt="" width="148" height="148" />
+      <img class="launch-artwork" src="planner-splash.png?v=37" alt="" width="941" height="1672" fetchpriority="high" />
     </div>
     <main id="app"></main>
     <nav id="nav" aria-label="Main navigation"></nav>
@@ -35,7 +38,7 @@
         </div>
         <div class="field"><label for="receipt-type">Transaction type</label>
           <select id="receipt-type" name="type" required>
-            <option value="">Choose a type</option><option value="expense">Expense</option><option value="income">Income</option>
+            <option value="expense" selected>Expense</option><option value="income">Income</option>
           </select>
         </div>
         <div class="field"><label for="receipt-amount">Amount (₹)</label>
@@ -44,11 +47,16 @@
         <div class="field"><label for="receipt-date">Payment date</label>
           <input name="date" id="receipt-date" type="date" required />
         </div>
-        <button class="btn" type="submit">Save transaction</button>
+        <button class="btn" type="submit">Confirm and save</button>
       </form>
+      <section id="receipt-result" hidden>
+        <h2>Receipt processed</h2>
+        <p class="spaced" id="receipt-result-text" role="status"></p>
+        <button type="button" class="btn spaced" id="receipt-open-finance">Open Finance</button>
+      </section>
     </dialog>
-    <script src="app.js?v=33"></script>
-    <script src="receipt-import.js?v=29"></script>
+    <script src="app.js?v=39"></script>
+    <script src="receipt-import.js?v=35"></script>
     <script src="document-export.js?v=21"></script>
   </body>
 </html>

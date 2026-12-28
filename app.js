@@ -297,7 +297,7 @@ function bar(a, b) {
 }
 function money(n) {
   return (
-    "₹" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 })
+    "₹" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })
   );
 }
 function totals(filter) {
@@ -809,6 +809,10 @@ function learning() {
   );
 }
 function finance() {
+  const [targetIncome] = totals(() => true);
+  const targetPercent = targetIncome / 10000;
+  const progressLabel = targetPercent > 0 && targetPercent < .01
+    ? "<0.01%" : targetPercent.toLocaleString("en-IN", { maximumFractionDigits: 2 }) + "%";
   let [i, e] = totals((entry) => entry.date.startsWith("2027-")),
     [mi, me] = totals((x) =>
       x.date.startsWith("2027-" + String(month + 1).padStart(2, "0")),
@@ -819,12 +823,12 @@ function finance() {
       ? '<p class="card" role="status">' + esc(receiptNotice) + "</p>" : "") +
     '<button type="button" class="btn secondary receipt-pick" onclick="document.querySelector(\'#receipt-file\').click()">Import receipt file</button>' +
     '<div class="hero"><div class="eyebrow">2027 income target</div><div class="big">' +
-    money(i) +
-    "</div>" +
-    bar(Math.min(i, 1000000), 1000000) +
-    "<p>of ₹10,00,000 · " +
-    pct(i, 1000000) +
-    '%</p></div><section class="section"><div class="row"><h2>' +
+    money(targetIncome) +
+    '</div><div class="progress income-progress" role="progressbar" aria-label="Income target" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' +
+    Math.min(targetPercent, 100) + '"><div class="fill' + (targetIncome > 0 ? ' has-income' : '') +
+    '" style="width:' + Math.min(targetPercent, 100) + '%"></div></div>' +
+    "<p>of ₹10,00,000 · " + esc(progressLabel) +
+    '</p><p class="small">Based on all logged income.</p></div><section class="section"><div class="row"><h2>' +
     MONTHS[month] +
     '</h2><select aria-label="Finance month" onchange="month=Number(this.value);render()">' +
     MONTHS.map(
@@ -1037,7 +1041,7 @@ document.addEventListener("focusout", (event) => {
 function settings() {
   return (
     header("Personal tracker", "Settings") + cloudSettings() +
-    '<div class="card"><h2>Document export</h2><p class="small spaced">Download an editable document with your goals, habits, monthly scores, learning, income, and expenses. Upload it to Google Drive and open it with Google Docs.</p><div class="row spaced"><button class="btn secondary" onclick="previewPlannerDocument()">Preview document</button><button class="btn" onclick="exportPlannerDocument(this)">Export for Google Docs</button></div><p id="document-export-status" class="small" role="status"></p></div>' +
+    '<div class="card"><h2>Document export</h2><p class="small spaced">Download an editable document with your goals, habits, monthly scores, learning, income, and expenses. Upload it to Google Drive and open it with Google Docs.</p><div class="row spaced document-actions"><button class="btn secondary" onclick="previewPlannerDocument()">Preview document</button><button class="btn" onclick="exportPlannerDocument(this)">Export for Google Docs</button></div><p id="document-export-status" class="small" role="status"></p></div>' +
     '<div class="card"><h2>Install on your phone</h2><p class="small spaced">iPhone: open in Safari, tap Share, then Add to Home Screen. Android: open in Chrome, tap the menu and select Add to Home screen or Install app.</p><button class="btn spaced" onclick="install()">Install app</button></div><div class="card"><h2>Backup your data</h2><p class="small spaced">Download a JSON backup or import one from another device.</p><div class="row spaced"><button class="btn" onclick="exportData()">Export JSON</button><button class="btn secondary" onclick="document.querySelector(\'#import\').click()">Import backup</button></div></div><button class="btn secondary" onclick="go(\'home\')">Back to dashboard</button>'
   );
 }
@@ -1059,7 +1063,6 @@ function go(t) {
 function enableTabSwipes() {
   const app = document.querySelector("#app");
   let gesture;
-  let animation;
   const blocked = "input, select, textarea, [contenteditable], [role=slider], .sheet-overlay";
   const options = { passive: true };
 
@@ -1098,14 +1101,7 @@ function enableTabSwipes() {
     const direction = dx < 0 ? 1 : -1;
     const next = NAV_TABS[start.from + direction];
     if (!next) return;
-    animation?.cancel();
     go(next[0]);
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      animation = app.animate(
-        [{ transform: `translateX(${direction * 16}px)`, opacity: .86 }, { transform: "none", opacity: 1 }],
-        { duration: 180, easing: "ease-out" },
-      );
-    }
   }, options);
 }
 enableTabSwipes();

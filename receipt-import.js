@@ -8,6 +8,7 @@ let receiptImageUrl;
 let ocrLibrary;
 let receiptIdentity;
 let receiptNotice = "";
+let quickReceipt = false;
 
 function receiptFields(text) {
   const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
@@ -24,7 +25,7 @@ function receiptFields(text) {
     if (partyAmount) partyAmounts.push(partyAmount);
     const name = partyLine
       .replace(/\s+(?:₹|INR\s*|Rs\.?\s*|[¥£])\s*[\d,.]+.*$/i, "")
-      .replace(/\s+\d[\d,.]*$/, "")
+      .replace(/\s+(?:[0-9R]\s+)?\d[\d,.]*$/, "")
       .replace(/^[^\p{L}]+/u, "")
       .trim();
     if (/^[\p{L}][\p{L} .’'&-]{1,79}$/u.test(name) &&
@@ -39,23 +40,29 @@ function receiptFields(text) {
     && !/\b(?:transaction|payment|transfer)\s+(?:failed|pending|declined|reversed|unsuccessful)\b/i.test(text);
   const reference = text.match(/\b(?:PhonePe\s+Transaction\s+ID|UPI\s+Transaction\s+ID)\s*[:#-]?\s*([A-Z0-9]{12,40})\b/i)?.[1];
   const utr = text.match(/\bUTR\s*[:#-]?\s*([0-9]{12})\b/i)?.[1];
-  const price = /(?:₹\s*|\b(?:INR|Rs\.?)\s*)?([0-9][0-9,]*(?:\.\d{2})?)(?![\d.,])/i;
-  const currency = /(?:₹\s*|\b(?:INR|Rs\.?)\s*)([0-9][0-9,]*(?:\.\d{2})?)(?![\d.,])/gi;
+  const amountToken = "([0-9][0-9,]*(?:\\.\\d{1,2})?)(?![\\d.,/:-])";
+  const knownCurrency = "(?:₹|INR|Rs\\.?)";
+  // Some screenshot readers turn ₹ into an isolated digit, R, £ or ¥.
+  // A leading digit attached to a number cannot safely be treated as a currency sign.
+  const numberAfterLabel = new RegExp("^(?:(?:" + knownCurrency + "|[R¥£])\\s*|[0-9]\\s+(?=\\d))?" + amountToken, "i");
   const labelled = lines.flatMap((line, index) => {
-    const label = /\b(?:total\s+(?:amount\s+)?paid|amount\s+paid|paid\s+amount|payment\s+amount|amount|total|paid)\b\s*[:=-]?\s*/i.exec(line);
+    const label = /^\s*(?:total\s+(?:amount\s+)?paid|amount\s+paid|paid\s+amount|payment\s+amount|amount|total)\b\s*[:=-]?\s*/i.exec(line);
     if (!label) return [];
-    const inline = line.slice(label.index + label[0].length).trim();
-    const value = (inline || lines[index + 1] || "").trim().match(new RegExp("^" + price.source, "i"));
+    const value = (line.slice(label[0].length).trim() || lines[index + 1] || "").match(numberAfterLabel);
     return value ? [value[1]] : [];
   });
+  const currency = new RegExp("(?:₹\\s*|\\b(?:INR|Rs\\.?)\\s*)" + amountToken, "gi");
   const matches = [...text.matchAll(currency)].map((match) => match[1]);
-  // OCR sometimes reads the PhonePe rupee glyph as a yen or pound sign.
-  if (/\bPhonePe\b|\bUTR\b/i.test(text) && !matches.length) {
-    matches.push(...[...text.matchAll(/[¥£]\s*([0-9][0-9,]*(?:\.\d{2})?)(?![\d.,])/g)].map((match) => match[1]));
-  }
-  if (!matches.length && /\bPhonePe\b|\bUTR\b/i.test(text)) {
-    const debit = lines.find((line) => /^debited from$/i.test(line));
-    const masked = debit ? lines[lines.indexOf(debit) + 1]?.match(/[X*]{3,}\d{2,6}\s+[₹¥£R]?\s*([\d,.]+)\s*$/i)?.[1] : "";
+  if (/\bPhonePe\b|\bUTR\b|\bPaytm\b/i.test(text)) {
+    for (const line of lines) {
+      // Only interpret glyph lookalikes at the end of a payment line, never in a date or ID.
+      const markedAmount = line.match(new RegExp("(?:[¥£]\\s*|\\s+R\\s*|\\s+[0-9]\\s+)" + amountToken + "\\s*$", "i"));
+      if (markedAmount && /\p{L}/u.test(line) && !/\b(?:time|date|reference|UTR|transaction id)\b/i.test(line)) {
+        matches.push(markedAmount[1]);
+      }
+    }
+    const debit = lines.findIndex((line) => /^debited from$/i.test(line));
+    const masked = debit >= 0 ? lines[debit + 1]?.match(/[X*]{3,}\d{2,6}\s+(?:(?:[₹¥£R]|[0-9]\s)\s*)?([\d,.]+)\s*$/i)?.[1] : "";
     if (masked && partyAmounts.some((value) => Number(value.replaceAll(",", "")) === Number(masked.replaceAll(",", "")))) matches.push(masked);
   }
   const candidates = labelled.length ? labelled : matches;
@@ -136,6 +143,15 @@ function finishReceipt(result, fields) {
     receiptNotice = "This receipt is already recorded.";
   } else {
     receiptStatus.textContent = "Check the name, type, amount and date before saving.";
+    return;
+  }
+  if (quickReceipt) {
+    if (receiptImageUrl) URL.revokeObjectURL(receiptImageUrl);
+    receiptImageUrl = undefined;
+    receiptForm.hidden = true;
+    receiptDialog.querySelector("#receipt-result").hidden = false;
+    receiptDialog.querySelector("#receipt-result-text").textContent = receiptNotice;
+    receiptDialog.querySelector("#receipt-open-finance").focus();
     return;
   }
   receiptDialog.close();
@@ -237,7 +253,7 @@ async function readPdfReceipt(file, getWorker) {
     }
     const combined = pages.map(({ source }) => source).join("\n");
     if (completeReceiptFields(receiptFields(combined)) || pdf.numPages > 3) {
-      return { text: combined, allowAuto: pdf.numPages <= 3 };
+      return combined;
     }
 
     let worker;
@@ -257,13 +273,13 @@ async function readPdfReceipt(file, getWorker) {
       const { data } = await worker.recognize(canvas);
       text.push(data.text.trim() ? data.text : source);
     }
-    return { text: text.join("\n"), allowAuto: true };
+    return text.join("\n");
   } finally {
     await task.destroy();
   }
 }
 
-async function reviewReceipt(file, shared = false) {
+async function reviewReceipt(file) {
   const imageFile = ["image/png", "image/jpeg", "image/webp"].includes(file.type);
   if ((!imageFile && !["application/pdf", "text/plain"].includes(file.type))
     || !file.size || file.size > 12 * 1024 * 1024) {
@@ -280,6 +296,8 @@ async function reviewReceipt(file, shared = false) {
   receiptTextPreview.hidden = true;
   receiptTextPreview.textContent = "";
   receiptIdentity = undefined;
+  receiptForm.hidden = false;
+  receiptDialog.querySelector("#receipt-result").hidden = true;
   receiptForm.reset();
   for (const field of receiptForm.elements) delete field.dataset.receiptEdited;
   receiptStatus.textContent = "Reading the receipt on this device…";
@@ -312,10 +330,10 @@ async function reviewReceipt(file, shared = false) {
   try {
     const image = await receiptHash(await file.arrayBuffer());
     let text;
-    let allowAuto = true;
+
     if (imageFile) text = await recognizeReceipt(await getWorker(), file);
     else if (file.type === "text/plain") text = (await file.text()).slice(0, 16000);
-    else ({ text, allowAuto } = await readPdfReceipt(file, getWorker));
+    else text = await readPdfReceipt(file, getWorker);
     if (timedOut || receiptImageUrl !== imageUrl) return;
     if (!imageFile && text.trim()) {
       receiptTextPreview.textContent = text.trim().slice(0, 4000);
@@ -326,19 +344,14 @@ async function reviewReceipt(file, shared = false) {
       ? await receiptHash(new TextEncoder().encode(result.reference)) : "";
     if (timedOut || receiptImageUrl !== imageUrl) return;
     receiptIdentity = { image, reference };
-    const edited = [...receiptForm.elements].some((field) => field.dataset.receiptEdited === "true");
-    if (shared && allowAuto && !edited && image && completeReceiptFields(result)) {
-      finishReceipt(saveReceiptEntry(result), result);
-      return;
-    }
     // Keep anything the user entered while recognition was running.
-    for (const field of ["label", "type", "amount", "date"]) {
+    for (const field of ["label", "amount", "date"]) {
       if (receiptForm.elements[field].dataset.receiptEdited !== "true" && result[field]) {
         receiptForm.elements[field].value = result[field];
       }
     }
     receiptStatus.textContent = result.amount && result.date
-      ? "Check the amount and date before saving."
+      ? "Check the details, then confirm. Change the type to Income if needed."
       : "Some details were unclear. Enter or correct the amount and date before saving.";
   } catch {
     if (receiptImageUrl === imageUrl) receiptStatus.textContent = "Could not read the receipt. Enter the details manually.";
@@ -354,6 +367,7 @@ receiptInput.addEventListener("change", () => {
   if (file) reviewReceipt(file);
 });
 document.querySelector("#receipt-close").addEventListener("click", () => receiptDialog.close());
+document.querySelector("#receipt-open-finance").addEventListener("click", () => receiptDialog.close());
 receiptDialog.addEventListener("close", () => {
   if (receiptImageUrl) URL.revokeObjectURL(receiptImageUrl);
   receiptImageUrl = undefined;
@@ -361,6 +375,11 @@ receiptDialog.addEventListener("close", () => {
   receiptPreview.hidden = true;
   receiptTextPreview.textContent = "";
   receiptTextPreview.hidden = true;
+  if (quickReceipt) {
+    quickReceipt = false;
+    document.documentElement.classList.remove("receipt-quick");
+    go("finance");
+  }
 });
 receiptForm.addEventListener("input", (event) => {
   event.target.dataset.receiptEdited = "true";
@@ -378,7 +397,6 @@ async function openSharedReceipt() {
   url.searchParams.delete("receipt");
   url.searchParams.delete("receipt-error");
   history.replaceState(null, "", url);
-  go("finance");
   try {
     if (!ticket || !navigator.serviceWorker) throw Error("No receipt");
     const registration = await navigator.serviceWorker.ready;
@@ -389,8 +407,13 @@ async function openSharedReceipt() {
     if (!response) throw Error("Receipt not found");
     const blob = await response.blob();
     await cache.delete(key.href);
-    await reviewReceipt(blob, true);
+    quickReceipt = true;
+    await reviewReceipt(blob);
+    if (!receiptDialog.open) throw Error("Unsupported receipt");
   } catch {
+    quickReceipt = false;
+    document.documentElement.classList.remove("receipt-quick");
+    go("finance");
     alert("No readable receipt was shared. Share the receipt file or text from the payment app, or use Import receipt file.");
   }
 }
