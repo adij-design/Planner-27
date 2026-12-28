@@ -51,8 +51,11 @@ function receiptFields(text, { fromImage = false } = {}) {
   const labelled = lines.flatMap((line, index) => {
     const label = /^\s*(?:total\s+(?:amount\s+)?paid|amount\s+paid|paid\s+amount|payment\s+amount|amount|total)\b\s*[:=-]?\s*/i.exec(line);
     if (!label) return [];
-    const value = (line.slice(label[0].length).trim() || lines[index + 1] || "").match(numberAfterLabel);
-    return value ? [value[1]] : [];
+    const source = line.slice(label[0].length).trim() || lines[index + 1] || "";
+    const value = source.match(numberAfterLabel);
+    if (!value) return [];
+    const marked = /^(?:₹|INR\b|Rs\.?\s|[R¥£]|[0-9]\s+(?=\d))/i.test(source);
+    return [{ amount: value[1], marked }];
   });
   const currency = new RegExp("(?:₹\\s*|\\b(?:INR|Rs\\.?)\\s*)" + amountToken, "gi");
   const matches = [...text.matchAll(currency)].map((match) => match[1]);
@@ -66,10 +69,12 @@ function receiptFields(text, { fromImage = false } = {}) {
     }
     const debit = lines.findIndex((line) => /^debited from$/i.test(line));
     const masked = debit >= 0 ? lines[debit + 1]?.match(/[X*]{3,}\d{2,6}\s+(?:(?:[₹¥£R]|[0-9]\s)\s*)?([\d,.]+)\s*$/i)?.[1] : "";
-    if (masked && partyAmounts.some((value) => Number(value.replaceAll(",", "")) === Number(masked.replaceAll(",", "")))) matches.push(masked);
+    if (masked && !(fromImage && /^3[0-9]/.test(masked.replaceAll(",", ""))) && partyAmounts.some((value) => Number(value.replaceAll(",", "")) === Number(masked.replaceAll(",", "")))) matches.push(masked);
   }
-  const ambiguousAmounts = fromImage ? labelled.filter((amount) => /^3[0-9]/.test(amount)) : [];
-  const reliableLabels = labelled.filter((amount) => !ambiguousAmounts.includes(amount));
+  const ambiguousPrefix = (amount) => fromImage && /^3[0-9]/.test(amount.replaceAll(",", ""));
+  const ambiguousAmounts = labelled.filter(({ amount, marked }) => !marked && ambiguousPrefix(amount));
+  const reliableLabels = labelled.filter(({ amount, marked }) => marked || !ambiguousPrefix(amount))
+    .map(({ amount }) => amount);
   const candidates = reliableLabels.length ? reliableLabels : matches;
   const amounts = [...new Set(candidates.map((amount) => Number(amount.replaceAll(",", ""))))]
     .filter((amount) => amount > 0 && amount <= 100000000);
@@ -89,7 +94,7 @@ function receiptFields(text, { fromImage = false } = {}) {
   dates.delete("");
   return {
     amount: amounts.length === 1 ? amounts[0] : "",
-    amountNeedsReview: amounts.length !== 1 && ambiguousAmounts.length > 0,
+    amountNeedsReview: amounts.length !== 1 && (ambiguousAmounts.length > 0 || partyAmounts.some(ambiguousPrefix)),
     date: dates.size === 1 ? [...dates][0] : "",
     label, type, successful,
     reference: utr ? "utr:" + utr : reference ? "transaction:" + reference.toUpperCase() : "",
