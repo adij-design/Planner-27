@@ -2508,6 +2508,8 @@ body {
   touch-action: pan-y pinch-zoom;
 }
 
+#capture-home { display: none; }
+.receipt-quick #capture-home { display: block; max-width: 480px; margin: 32px auto; padding: 20px; }
 .receipt-quick .launch-splash,
 .receipt-quick #app,
 .receipt-quick #nav {

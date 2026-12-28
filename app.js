@@ -1032,6 +1032,17 @@ async function cloudAction(action) {
   }
 }
 
+window.addEventListener("storage", (event) => {
+  if (event.key !== KEY || !event.newValue) return;
+  try {
+    const next = JSON.parse(event.newValue);
+    if (!Array.isArray(next?.entries)) return;
+    const entriesChanged = JSON.stringify(state.entries) !== JSON.stringify(next.entries);
+    state = { ...structuredClone(emptyState), ...next };
+    if (entriesChanged && (tab === "finance" || tab === "home") &&
+        !document.activeElement?.matches("input, select, textarea")) render();
+  } catch {}
+});
 window.addEventListener("online", queueCloudSync);
 window.addEventListener("focus", queueCloudSync);
 document.addEventListener("focusout", (event) => {
@@ -1046,6 +1057,7 @@ function settings() {
   );
 }
 function render() {
+  if (document.documentElement.classList.contains("receipt-quick")) return;
   document.querySelector("#app").innerHTML = (
     { home, calendar, habits: habitView, learning, finance, settings }[tab] ||
     home

@@ -10,7 +10,10 @@ let receiptIdentity;
 let receiptNotice = "";
 let quickReceipt = false;
 
-function receiptFields(text) {
+function receiptFields(text, { fromImage = false } = {}) {
+  // A separated OCR lookalike can be dropped. A joined "375" may be a real ₹375,
+  // so a screenshot must provide stronger evidence before we fill that amount.
+  if (fromImage) text = text.replace(/₹\s*3[ \t]+(?=[0-9])/g, "₹");
   const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
   const directions = [];
   const partyAmounts = [];
@@ -65,7 +68,9 @@ function receiptFields(text) {
     const masked = debit >= 0 ? lines[debit + 1]?.match(/[X*]{3,}\d{2,6}\s+(?:(?:[₹¥£R]|[0-9]\s)\s*)?([\d,.]+)\s*$/i)?.[1] : "";
     if (masked && partyAmounts.some((value) => Number(value.replaceAll(",", "")) === Number(masked.replaceAll(",", "")))) matches.push(masked);
   }
-  const candidates = labelled.length ? labelled : matches;
+  const ambiguousAmounts = fromImage ? labelled.filter((amount) => /^3[0-9]/.test(amount)) : [];
+  const reliableLabels = labelled.filter((amount) => !ambiguousAmounts.includes(amount));
+  const candidates = reliableLabels.length ? reliableLabels : matches;
   const amounts = [...new Set(candidates.map((amount) => Number(amount.replaceAll(",", ""))))]
     .filter((amount) => amount > 0 && amount <= 100000000);
 
@@ -84,6 +89,7 @@ function receiptFields(text) {
   dates.delete("");
   return {
     amount: amounts.length === 1 ? amounts[0] : "",
+    amountNeedsReview: amounts.length !== 1 && ambiguousAmounts.length > 0,
     date: dates.size === 1 ? [...dates][0] : "",
     label, type, successful,
     reference: utr ? "utr:" + utr : reference ? "transaction:" + reference.toUpperCase() : "",
@@ -151,7 +157,7 @@ function finishReceipt(result, fields) {
     receiptForm.hidden = true;
     receiptDialog.querySelector("#receipt-result").hidden = false;
     receiptDialog.querySelector("#receipt-result-text").textContent = receiptNotice;
-    receiptDialog.querySelector("#receipt-open-finance").focus();
+    receiptDialog.querySelector("#receipt-done").focus();
     return;
   }
   receiptDialog.close();
@@ -296,6 +302,7 @@ async function reviewReceipt(file) {
   receiptTextPreview.hidden = true;
   receiptTextPreview.textContent = "";
   receiptIdentity = undefined;
+  receiptNotice = "";
   receiptForm.hidden = false;
   receiptDialog.querySelector("#receipt-result").hidden = true;
   receiptForm.reset();
@@ -339,18 +346,20 @@ async function reviewReceipt(file) {
       receiptTextPreview.textContent = text.trim().slice(0, 4000);
       receiptTextPreview.hidden = false;
     }
-    const result = receiptFields(text);
+    const result = receiptFields(text, { fromImage: imageFile });
     const reference = result.reference
       ? await receiptHash(new TextEncoder().encode(result.reference)) : "";
     if (timedOut || receiptImageUrl !== imageUrl) return;
     receiptIdentity = { image, reference };
     // Keep anything the user entered while recognition was running.
-    for (const field of ["label", "amount", "date"]) {
+    for (const field of ["label", "amount", "date", "type"]) {
       if (receiptForm.elements[field].dataset.receiptEdited !== "true" && result[field]) {
         receiptForm.elements[field].value = result[field];
       }
     }
-    receiptStatus.textContent = result.amount && result.date
+    receiptStatus.textContent = result.amountNeedsReview
+      ? "Check the amount on the screenshot and enter it here. The rupee symbol may have been read as a 3."
+      : result.amount && result.date
       ? "Check the details, then confirm. Change the type to Income if needed."
       : "Some details were unclear. Enter or correct the amount and date before saving.";
   } catch {
@@ -367,7 +376,18 @@ receiptInput.addEventListener("change", () => {
   if (file) reviewReceipt(file);
 });
 document.querySelector("#receipt-close").addEventListener("click", () => receiptDialog.close());
-document.querySelector("#receipt-open-finance").addEventListener("click", () => receiptDialog.close());
+document.querySelector("#receipt-done").addEventListener("click", () => receiptDialog.close());
+document.querySelector("#capture-file").addEventListener("click", () => receiptInput.click());
+document.querySelector("#capture-manual").addEventListener("click", () => {
+  receiptIdentity = undefined;
+  receiptNotice = "";
+  receiptForm.reset();
+  receiptForm.hidden = false;
+  receiptForm.elements.date.value = localDate(new Date());
+  receiptStatus.textContent = "Enter the payment details to add a card.";
+  receiptDialog.querySelector("#receipt-result").hidden = true;
+  receiptDialog.showModal();
+});
 receiptDialog.addEventListener("close", () => {
   if (receiptImageUrl) URL.revokeObjectURL(receiptImageUrl);
   receiptImageUrl = undefined;
@@ -376,9 +396,7 @@ receiptDialog.addEventListener("close", () => {
   receiptTextPreview.textContent = "";
   receiptTextPreview.hidden = true;
   if (quickReceipt) {
-    quickReceipt = false;
-    document.documentElement.classList.remove("receipt-quick");
-    go("finance");
+    document.querySelector("#capture-status").textContent = receiptNotice;
   }
 });
 receiptForm.addEventListener("input", (event) => {
@@ -393,7 +411,9 @@ receiptForm.addEventListener("submit", (event) => {
 async function openSharedReceipt() {
   const url = new URL(location.href);
   const ticket = url.searchParams.get("receipt");
+  quickReceipt = document.documentElement.classList.contains("receipt-quick");
   if (!ticket && !url.searchParams.has("receipt-error")) return;
+  url.searchParams.set("capture", "1");
   url.searchParams.delete("receipt");
   url.searchParams.delete("receipt-error");
   history.replaceState(null, "", url);
@@ -411,10 +431,7 @@ async function openSharedReceipt() {
     await reviewReceipt(blob);
     if (!receiptDialog.open) throw Error("Unsupported receipt");
   } catch {
-    quickReceipt = false;
-    document.documentElement.classList.remove("receipt-quick");
-    go("finance");
-    alert("No readable receipt was shared. Share the receipt file or text from the payment app, or use Import receipt file.");
+    document.querySelector("#capture-status").textContent = "No readable receipt was shared. Choose a file or enter the payment details.";
   }
 }
 openSharedReceipt();
