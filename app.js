@@ -410,7 +410,7 @@ const quotes = [
   "Every effort is a seed. Keep showing up.",
 ];
 function gardenPlantCount(completed) {
-  return 4 + 2 * completed + Math.floor(completed / 2);
+  return 8 + 2 * completed + Math.floor(completed / 2);
 }
 
 function garden(completed, total) {

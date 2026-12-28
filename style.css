@@ -2345,3 +2345,127 @@ body {
 #nav {
   background-image: linear-gradient(135deg, #fdfff8f5, #edf6e7eb);
 }
+
+/* More room around the monthly checklist and its motivation note. */
+.routines {
+  gap: 9px;
+}
+.routines .routine,
+.routines .routine:last-child {
+  min-height: 68px;
+  padding: 10px 12px;
+  gap: 11px;
+  border-radius: 19px;
+}
+.routine .goaltext {
+  font-size: 17px;
+}
+.goal-symbol {
+  width: 38px;
+  height: 38px;
+}
+.routine .goaltext .goal-label {
+  margin-top: 4px;
+}
+
+.motivation {
+  margin-top: 14px;
+  padding: 42px 49px 18px 18px;
+  border: 1px solid #b6d0a8;
+  border-radius: 22px;
+  background: var(--green-grain), linear-gradient(125deg, #edf7e6 25%, #d7eacb 100%);
+  background-size: 128px 128px, auto;
+  box-shadow: inset 0 1px 0 #fff9, 0 5px 16px #31583a16;
+}
+.motivation::before {
+  content: "";
+  position: absolute;
+  top: 13px;
+  left: 18px;
+  width: 21px;
+  height: 17px;
+  background:
+    radial-gradient(ellipse at center, #5c8255 52%, transparent 56%) 0 5px / 10px 10px no-repeat,
+    radial-gradient(ellipse at center, #5c8255 52%, transparent 56%) 10px 5px / 10px 10px no-repeat;
+}
+.motivation textarea {
+  min-height: 3.9em;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.33;
+  color: #233e2b;
+}
+.motivation-refresh {
+  top: 5px;
+  right: 5px;
+}
+
+/* Let progress cards read as separate surfaces on the textured page. */
+.hero {
+  padding: 22px;
+  border: 1px solid #b8ceb2;
+  background: linear-gradient(145deg, #fcfff9, #e5f1df);
+  box-shadow: inset 0 1px 0 #fff, 0 5px 16px #31583a1c;
+}
+.hero .progress {
+  background: #d0e0cc;
+}
+
+/* Bring the launcher artwork’s lavender light and layered greens into the app. */
+body {
+  background-image: var(--green-grain),
+    radial-gradient(ellipse at 100% 6%, #dcd5f7 0, transparent 63%),
+    radial-gradient(ellipse at 8% 0%, #cce5b8, transparent 72%),
+    linear-gradient(150deg, #e9f2df, #f6faf3);
+  background-size: 128px 128px, 100% 470px, 100% 440px, 100% 100%;
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat;
+}
+.plot {
+  background-image: var(--green-grain),
+    radial-gradient(ellipse at 91% 4%, #d8d0f7, transparent 65%),
+    linear-gradient(150deg, #fbfdf4, #d9ecc7 78%);
+  background-size: 128px 128px, auto, auto;
+}
+.motivation {
+  background-image: var(--green-grain),
+    radial-gradient(ellipse at 100% 0%, #e5dcf6, transparent 66%),
+    linear-gradient(125deg, #f0f8e7, #d8edc9);
+  background-size: 128px 128px, auto, auto;
+}
+
+.launch-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  color: #244e37;
+  background: var(--green-grain),
+    radial-gradient(ellipse at 78% 12%, #e2d8fa, transparent 55%),
+    linear-gradient(155deg, #eef5e4, #b6d6a6);
+  background-size: 128px 128px, auto, auto;
+  animation: launch-clear 920ms ease-out both;
+}
+.launch-logo {
+  display: block;
+  width: clamp(104px, 34vw, 148px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 24%;
+  box-shadow: 0 12px 32px #34583b33;
+  animation: launch-zoom-in 920ms cubic-bezier(.25, .7, .3, 1) both;
+}
+@keyframes launch-zoom-in {
+  0%, 26% { transform: scale(.72); opacity: 1; }
+  70% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.13); opacity: 0; }
+}
+@keyframes launch-clear {
+  0%, 68% { opacity: 1; visibility: visible; }
+  99% { opacity: 0; visibility: visible; }
+  100% { opacity: 0; visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .launch-splash { display: none; }
+}
