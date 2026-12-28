@@ -3,6 +3,7 @@ const receiptDialog = document.querySelector("#receipt-dialog");
 const receiptForm = document.querySelector("#receipt-form");
 const receiptPreview = document.querySelector("#receipt-preview");
 const receiptStatus = document.querySelector("#receipt-status");
+const receiptTextPreview = document.querySelector("#receipt-text-preview");
 let receiptImageUrl;
 let ocrLibrary;
 let receiptIdentity;
@@ -216,18 +217,68 @@ async function recognizeReceipt(worker, file) {
   return text;
 }
 
+function completeReceiptFields(fields) {
+  return Boolean(fields.successful && fields.type && fields.label && fields.amount && fields.date);
+}
+
+async function readPdfReceipt(file, getWorker) {
+  const pdfjs = await import("./vendor/receipt-pdf/pdf.mjs");
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL("./vendor/receipt-pdf/pdf.worker.mjs", location.href).href;
+  const task = pdfjs.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false, useSystemFonts: true });
+  try {
+    const pdf = await task.promise;
+    const pages = [];
+    for (let number = 1; number <= Math.min(pdf.numPages, 3); number++) {
+      const page = await pdf.getPage(number);
+      const content = await page.getTextContent();
+      const source = content.items.map((item) =>
+        "str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "").join("");
+      pages.push({ page, source });
+    }
+    const combined = pages.map(({ source }) => source).join("\n");
+    if (completeReceiptFields(receiptFields(combined)) || pdf.numPages > 3) {
+      return { text: combined, allowAuto: pdf.numPages <= 3 };
+    }
+
+    let worker;
+    const text = [];
+    for (const { page, source } of pages) {
+      if (completeReceiptFields(receiptFields(source))) {
+        text.push(source);
+        continue;
+      }
+      worker ||= await getWorker();
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: Math.min(2.6, 1700 / Math.max(base.width, base.height)) });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      await page.render({ canvas, viewport }).promise;
+      const { data } = await worker.recognize(canvas);
+      text.push(data.text.trim() ? data.text : source);
+    }
+    return { text: text.join("\n"), allowAuto: true };
+  } finally {
+    await task.destroy();
+  }
+}
+
 async function reviewReceipt(file, shared = false) {
-  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)
+  const imageFile = ["image/png", "image/jpeg", "image/webp"].includes(file.type);
+  if ((!imageFile && !["application/pdf", "text/plain"].includes(file.type))
     || !file.size || file.size > 12 * 1024 * 1024) {
-    alert("Choose a PNG, JPG, or WebP screenshot under 12 MB.");
+    alert("Share a PDF, text receipt, or an image under 12 MB.");
     return;
   }
 
   if (receiptImageUrl) URL.revokeObjectURL(receiptImageUrl);
   const imageUrl = URL.createObjectURL(file);
   receiptImageUrl = imageUrl;
-  receiptPreview.src = imageUrl;
-  receiptPreview.hidden = false;
+  receiptPreview.hidden = !imageFile;
+  if (imageFile) receiptPreview.src = imageUrl;
+  else receiptPreview.removeAttribute("src");
+  receiptTextPreview.hidden = true;
+  receiptTextPreview.textContent = "";
   receiptIdentity = undefined;
   receiptForm.reset();
   for (const field of receiptForm.elements) delete field.dataset.receiptEdited;
@@ -237,13 +288,13 @@ async function reviewReceipt(file, shared = false) {
   let timedOut = false;
   const fallback = setTimeout(() => {
     timedOut = true;
-    if (receiptImageUrl === imageUrl) receiptStatus.textContent = "Reading is taking too long. Enter the amount and date from the preview.";
+    if (receiptImageUrl === imageUrl) receiptStatus.textContent = "Reading is taking too long. Enter the receipt details manually.";
     worker?.terminate().catch(() => {});
   }, 25000);
-  try {
-    const image = await receiptHash(await file.arrayBuffer());
+
+  async function getWorker() {
     const ocr = await loadReceiptOcr();
-    if (receiptImageUrl !== imageUrl) return;
+    if (timedOut || receiptImageUrl !== imageUrl) throw Error("Receipt closed");
     const assets = new URL("./vendor/receipt-ocr/", location.href);
     worker = await ocr.createWorker("eng", 1, {
       workerPath: new URL("worker.min.js", assets).href,
@@ -251,19 +302,32 @@ async function reviewReceipt(file, shared = false) {
       langPath: assets.href,
       workerBlobURL: false,
       errorHandler: () => {
-        if (receiptImageUrl === imageUrl) receiptStatus.textContent = "Could not read the screenshot. Enter the amount and date from the preview.";
+        if (receiptImageUrl === imageUrl) receiptStatus.textContent = "Could not read the receipt. Enter the details manually.";
       },
     });
+    if (timedOut || receiptImageUrl !== imageUrl) throw Error("Receipt closed");
+    return worker;
+  }
+
+  try {
+    const image = await receiptHash(await file.arrayBuffer());
+    let text;
+    let allowAuto = true;
+    if (imageFile) text = await recognizeReceipt(await getWorker(), file);
+    else if (file.type === "text/plain") text = (await file.text()).slice(0, 16000);
+    else ({ text, allowAuto } = await readPdfReceipt(file, getWorker));
     if (timedOut || receiptImageUrl !== imageUrl) return;
-    const text = await recognizeReceipt(worker, file);
-    if (timedOut || receiptImageUrl !== imageUrl) return;
+    if (!imageFile && text.trim()) {
+      receiptTextPreview.textContent = text.trim().slice(0, 4000);
+      receiptTextPreview.hidden = false;
+    }
     const result = receiptFields(text);
     const reference = result.reference
       ? await receiptHash(new TextEncoder().encode(result.reference)) : "";
     if (timedOut || receiptImageUrl !== imageUrl) return;
     receiptIdentity = { image, reference };
     const edited = [...receiptForm.elements].some((field) => field.dataset.receiptEdited === "true");
-    if (shared && !edited && image && result.successful && result.type && result.label && result.amount && result.date) {
+    if (shared && allowAuto && !edited && image && completeReceiptFields(result)) {
       finishReceipt(saveReceiptEntry(result), result);
       return;
     }
@@ -277,7 +341,7 @@ async function reviewReceipt(file, shared = false) {
       ? "Check the amount and date before saving."
       : "Some details were unclear. Enter or correct the amount and date before saving.";
   } catch {
-    if (receiptImageUrl === imageUrl) receiptStatus.textContent = "Could not read the screenshot. Enter the amount and date from the preview.";
+    if (receiptImageUrl === imageUrl) receiptStatus.textContent = "Could not read the receipt. Enter the details manually.";
   } finally {
     clearTimeout(fallback);
     if (worker) await worker.terminate().catch(() => {});
@@ -295,6 +359,8 @@ receiptDialog.addEventListener("close", () => {
   receiptImageUrl = undefined;
   receiptPreview.removeAttribute("src");
   receiptPreview.hidden = true;
+  receiptTextPreview.textContent = "";
+  receiptTextPreview.hidden = true;
 });
 receiptForm.addEventListener("input", (event) => {
   event.target.dataset.receiptEdited = "true";
@@ -325,7 +391,7 @@ async function openSharedReceipt() {
     await cache.delete(key.href);
     await reviewReceipt(blob, true);
   } catch {
-    alert("Could not open the shared receipt. Use Import receipt screenshot to choose it again.");
+    alert("No readable receipt was shared. Share the receipt file or text from the payment app, or use Import receipt file.");
   }
 }
 openSharedReceipt();

@@ -8,11 +8,11 @@
     />
     <meta name="theme-color" content="#e6f2dd" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <link rel="manifest" href="manifest.json?v=28" />
+    <link rel="manifest" href="manifest.json?v=29" />
     <link rel="icon" type="image/png" href="icon.png?v=22" />
     <link rel="apple-touch-icon" href="icon.png?v=22" />
     <title>Aditya · 2027 Planner</title>
-    <link rel="stylesheet" href="style.css?v=27" />
+    <link rel="stylesheet" href="style.css?v=30" />
   </head>
   <body>
     <div class="launch-splash" aria-hidden="true">
@@ -21,7 +21,7 @@
     <main id="app"></main>
     <nav id="nav" aria-label="Main navigation"></nav>
     <input type="file" accept="application/json" id="import" hidden />
-    <input type="file" accept="image/png,image/jpeg,image/webp" id="receipt-file" hidden />
+    <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf,text/plain,.pdf,.txt" id="receipt-file" hidden />
     <dialog id="receipt-dialog" class="sheet" aria-labelledby="receipt-title">
       <form id="receipt-form">
         <div class="row"><h2 id="receipt-title">Review receipt</h2>
@@ -29,6 +29,7 @@
         </div>
         <p id="receipt-status" class="small spaced" role="status"></p>
         <img id="receipt-preview" alt="Payment receipt preview" hidden />
+        <pre id="receipt-text-preview" class="small" hidden></pre>
         <div class="field"><label for="receipt-description">Person or business</label>
           <input name="label" id="receipt-description" required maxlength="150" value="Receipt payment" />
         </div>
@@ -46,8 +47,8 @@
         <button class="btn" type="submit">Save transaction</button>
       </form>
     </dialog>
-    <script src="app.js?v=28"></script>
-    <script src="receipt-import.js?v=28"></script>
+    <script src="app.js?v=30"></script>
+    <script src="receipt-import.js?v=29"></script>
     <script src="document-export.js?v=21"></script>
   </body>
 </html>

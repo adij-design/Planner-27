@@ -2488,3 +2488,18 @@ body {
   border-radius: 12px;
   background: #f1f7ee;
 }
+
+#receipt-text-preview {
+  max-height: 140px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 10px;
+  border-radius: 10px;
+  background: #f1f7ee;
+}
+
+/* Preserve vertical scrolling and pinch zoom while handling horizontal tab swipes. */
+#app {
+  touch-action: pan-y pinch-zoom;
+}

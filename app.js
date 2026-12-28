@@ -324,13 +324,15 @@ const icons = {
   settings:
     '<path d="M4 7h6m4 0h6M4 17h2m4 0h10"/><circle cx="12" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/>',
 };
+const NAV_TABS = [
+  ["home", "Home"],
+  ["habits", "Habits"],
+  ["calendar", "Calendar"],
+  ["finance", "Finance"],
+];
+
 function nav() {
-  document.querySelector("#nav").innerHTML = [
-    ["home", "Home"],
-    ["habits", "Habits"],
-    ["calendar", "Calendar"],
-    ["finance", "Expenses"],
-  ]
+  document.querySelector("#nav").innerHTML = NAV_TABS
     .map(
       ([k, v]) =>
         '<button class="navbtn ' +
@@ -792,7 +794,7 @@ function finance() {
     header("2027", "Expenses & income") +
     (typeof receiptNotice !== "undefined" && receiptNotice
       ? '<p class="card" role="status">' + esc(receiptNotice) + "</p>" : "") +
-    '<button type="button" class="btn secondary receipt-pick" onclick="document.querySelector(\'#receipt-file\').click()">Import receipt screenshot</button>' +
+    '<button type="button" class="btn secondary receipt-pick" onclick="document.querySelector(\'#receipt-file\').click()">Import receipt file</button>' +
     '<div class="hero"><div class="eyebrow">2027 income target</div><div class="big">' +
     money(i) +
     "</div>" +
@@ -1031,6 +1033,60 @@ function go(t) {
   document.getElementById("app").scrollTop = 0;
   scrollTo(0, 0);
 }
+function enableTabSwipes() {
+  const app = document.querySelector("#app");
+  let gesture;
+  let animation;
+  const blocked = "input, select, textarea, [contenteditable], [role=slider], .sheet-overlay";
+  const options = { passive: true };
+
+  app.addEventListener("touchstart", (event) => {
+    gesture = undefined;
+    if (event.touches.length !== 1 || event.target.closest(blocked) || document.querySelector("dialog[open]")) return;
+    const { identifier, clientX, clientY } = event.touches[0];
+    // Leave Android’s edge gestures to the phone.
+    if (clientX < 24 || clientX > window.innerWidth - 24) return;
+    const from = NAV_TABS.findIndex(([id]) => id === (tab === "learning" ? "habits" : tab));
+    if (from >= 0) gesture = { identifier, x: clientX, y: clientY, from, tab };
+  }, options);
+
+  app.addEventListener("touchmove", (event) => {
+    if (!gesture) return;
+    if (event.touches.length !== 1) {
+      gesture = undefined;
+      return;
+    }
+    const { clientX, clientY } = event.touches[0];
+    const dx = Math.abs(clientX - gesture.x);
+    const dy = Math.abs(clientY - gesture.y);
+    if (dy > 24 && dy >= dx) gesture = undefined;
+  }, options);
+
+  app.addEventListener("touchcancel", () => { gesture = undefined; }, options);
+  app.addEventListener("touchend", (event) => {
+    const start = gesture;
+    gesture = undefined;
+    if (!start || start.tab !== tab || event.touches.length) return;
+    const touch = Array.from(event.changedTouches).find((point) => point.identifier === start.identifier);
+    if (!touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) < 64 || Math.abs(dx) < 1.65 * Math.abs(dy)) return;
+    const direction = dx < 0 ? 1 : -1;
+    const next = NAV_TABS[start.from + direction];
+    if (!next) return;
+    animation?.cancel();
+    go(next[0]);
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      animation = app.animate(
+        [{ transform: `translateX(${direction * 16}px)`, opacity: .86 }, { transform: "none", opacity: 1 }],
+        { duration: 180, easing: "ease-out" },
+      );
+    }
+  }, options);
+}
+enableTabSwipes();
+
 function openMonth(i) {
   month = i;
   showAllHome = false;

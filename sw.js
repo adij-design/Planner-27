@@ -1,20 +1,20 @@
 const scope = self.registration.scope;
 const prefix = "planner-2027:" + scope + ":";
-const cacheName = prefix + "28";
+const cacheName = prefix + "30";
 const files = [
   "./",
   "./index.html",
-  "./style.css?v=27",
+  "./style.css?v=30",
   "./green-grain.png",
-  "./app.js?v=28",
-  "./receipt-import.js?v=28",
+  "./app.js?v=30",
+  "./receipt-import.js?v=29",
   "./vendor/tesseract-6.0.1.js",
   "./document-export.js?v=21",
   "./vendor/docx-9.5.1.js",
   "./firebase-backup.js?v=17",
   "./dm-sans.woff2",
   "./fraunces.woff2",
-  "./manifest.json?v=28",
+  "./manifest.json?v=29",
   "./icon.png?v=22",
   "./icon512.png?v=22",
 ];
@@ -50,9 +50,33 @@ const shareAction = new URL("./share-receipt", scope).href;
 async function receiveReceipt(request) {
   const home = new URL("./", scope);
   try {
-    const file = (await request.formData()).get("receipt");
-    if (!(file instanceof File) || !["image/png", "image/jpeg", "image/webp"].includes(file.type)
-      || !file.size || file.size > 12 * 1024 * 1024) throw Error("Unsupported receipt");
+    const form = await request.formData();
+    const file = form.get("receipt");
+    const text = [form.get("title"), form.get("text")].filter((value) => typeof value === "string" && value.trim()).join("\n");
+    let payload;
+    let type;
+    if (file instanceof File && file.size) {
+      if (file.size > 12 * 1024 * 1024 || form.getAll("receipt").length > 1) throw Error("Unsupported receipt");
+      type = file.type;
+      if (!type || type === "application/octet-stream") {
+        const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+        const signature = String.fromCharCode(...bytes);
+        if (signature.startsWith("%PDF-")) type = "application/pdf";
+        else if (signature.startsWith("\x89PNG")) type = "image/png";
+        else if (bytes[0] === 255 && bytes[1] === 216) type = "image/jpeg";
+        else if (signature.startsWith("RIFF") && signature.slice(8, 12) === "WEBP") type = "image/webp";
+        else if (file.name.toLowerCase().endsWith(".txt")) type = "text/plain";
+      }
+      if (!["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain"].includes(type)) {
+        throw Error("Unsupported receipt");
+      }
+      payload = file;
+    } else if (text && text.length <= 16000 && !/^https?:\/\/\S+$/i.test(text.trim())) {
+      payload = text;
+      type = "text/plain";
+    } else {
+      throw Error("No receipt content");
+    }
 
     const cache = await caches.open(receiptCache);
     const now = Date.now();
@@ -63,7 +87,7 @@ async function receiveReceipt(request) {
     const receipt = new URL("./shared-receipt", scope);
     receipt.searchParams.set("id", crypto.randomUUID());
     receipt.searchParams.set("received", now);
-    await cache.put(receipt.href, new Response(file, { headers: { "Content-Type": file.type } }));
+    await cache.put(receipt.href, new Response(payload, { headers: { "Content-Type": type } }));
     home.searchParams.set("receipt", receipt.searchParams.toString());
   } catch {
     home.searchParams.set("receipt-error", "1");
