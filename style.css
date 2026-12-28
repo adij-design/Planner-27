@@ -2450,7 +2450,7 @@ body {
   overflow: hidden;
   pointer-events: none;
   background: #d9e9d9;
-  animation: launch-clear 1050ms ease-out both;
+  animation: launch-clear 1050ms step-end both;
 }
 .launch-artwork {
   display: block;
@@ -2466,9 +2466,8 @@ body {
   to { transform: scale(1.16); }
 }
 @keyframes launch-clear {
-  0%, 65% { opacity: 1; visibility: visible; }
-  99% { opacity: 0; visibility: visible; }
-  100% { opacity: 0; visibility: hidden; }
+  from { visibility: visible; }
+  to { visibility: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   .launch-splash { display: none; }
